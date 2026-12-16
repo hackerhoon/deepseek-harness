@@ -33,6 +33,7 @@ import { McpTemplateBinding } from './credentials.ts'
 import { MissingTemplateValue } from './templates.ts'
 import { McpSessionRefused, McpToolRegistrationError, syncTools } from './tools.ts'
 import { McpToolLoader } from './tool-loading.ts'
+import { followGoogleSearch } from './google-search.ts'
 import type { McpToolSend, ToolDisposers } from './tools.ts'
 import type { Config } from './index.ts'
 
@@ -165,6 +166,8 @@ export function startConnection(
   let serverInstructions = ''
   let disposers: ToolDisposers = new Map()
   let sends: ReadonlyMap<string, McpToolSend> = new Map()
+  const syncGoogle = config.transport === 'stdio' && config.serverName === 'google_search'
+    && config.env.DSH_GOOGLE_GROUNDING_ONLY === '1' ? followGoogleSearch(ctx) : undefined
   let syncChain: Promise<void> = Promise.resolve()
   let settling: Promise<void> = Promise.resolve()
   let reconnectTimer: NodeJS.Timeout | undefined
@@ -212,6 +215,7 @@ export function startConnection(
     }
     disposers = new Map()
     sends = new Map()
+    syncGoogle?.(sends)
     serverInstructions = ''
   }
 
@@ -236,7 +240,7 @@ export function startConnection(
           serverName: config.serverName,
           toolCallTimeoutMs: config.toolCallTimeoutMs,
           signal,
-          recovery: { refusal: error => refusal(record, error), publish: (next) => { sends = next } },
+          recovery: { refusal: error => refusal(record, error), publish: (next) => { sends = next; syncGoogle?.(next) } },
           ...binding.redacting ? { redact: (text: string) => binding.redact(text) } : {},
           ...loader === undefined ? {} : { loader },
           registrar: status,

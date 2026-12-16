@@ -46,6 +46,7 @@
     "@deepseek-ai/dsh-tools": "workspace:*",
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/dsh-mcp-resources": "workspace:*",
+    "@deepseek-ai/dsh-web": "workspace:*",
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
     "@deepseek-ai/dsh-credentials": "workspace:*",
     "@deepseek-ai/dsh-authorization": "workspace:*",
@@ -80,6 +81,7 @@
     "@modelcontextprotocol/server": "2.2.0",
     "@modelcontextprotocol/node": "2.0.0",
     "@deepseek-ai/dsh-mcp-resources": "workspace:*",
+    "@deepseek-ai/dsh-web": "workspace:*",
     "@deepseek-ai/dsh-system-prompt": "workspace:*",
     "@deepseek-ai/dsh-credentials": "workspace:*",
     "@deepseek-ai/dsh-session-projection": "workspace:*",
@@ -95,6 +97,7 @@
     "@deepseek-ai/dsh-session-data-persisted": "workspace:*"
   },
   "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-web": { "optional": true },
     "@deepseek-ai/dsh-mcp-resources": {
       "optional": true
     },

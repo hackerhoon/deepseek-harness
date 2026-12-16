@@ -62,6 +62,11 @@ The Host half is an empty `apply`, present only so the package holds a Loader ro
 -----
 
 <a id="model-experience"></a>
+
+### DSH Korea search selection
+
+The Korean build labels the provider page with Google Search. The summary uses the host's registered providers and the settings selection to distinguish the selected Google provider, another selection and a missing connection.
+
 ## Model Experience
 
 None, as the package is a browser-side settings surface that registers no model surface.

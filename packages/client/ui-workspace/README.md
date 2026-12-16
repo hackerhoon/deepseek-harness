@@ -281,6 +281,11 @@ These pages cover the sidebar host, the hero surface, and the picking backends.
 The client `workspace/archive-notice` waterfall supplies localized follow-up text and tone for the existing archive notice. `workspace/archive-followup-failed` replaces that notice after an admitted background operation fails, and `workspace/archive-followup-settled` returns to the plain notice when an announced follow-up ended without acting; both preserve undo and the archive filter action. Archive all sessions shows only its count and then emits `workspace/sessions-archived` with the archived ids; a listener reports per-Session follow-up failures through `workspace/archive-followup-failed`.
 
 <a id="model-experience"></a>
+
+### DSH Korea session management
+
+A session row provides a separate trash button, including on a blank session. The conversation header also offers deletion. The owner confirms a single session before the host checks for active work and moves its log to the session trash. Workspace files remain in place.
+
 ## Model Experience
 
 None, as the package is a browser-side UI plugin layer that registers nothing model-facing.

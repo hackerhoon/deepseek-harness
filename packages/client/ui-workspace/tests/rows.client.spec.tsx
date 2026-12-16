@@ -862,6 +862,22 @@ describe('workspace browser rows', () => {
     expect(screen.queryByRole('button', { name: /工作区/ })).toBeNull()
   })
 
+  it.each([true, false])('deletes just the selected row without opening it, blank=%s', (blank) => {
+    const node: SessionNode = {
+      id: sid('trash-only'), title: 'Target', blank, running: false, runningSubagentCount: 0,
+      completed: false, failed: false, updatedAt: 0, pinned: false, archived: false,
+    }
+    const onOpen = vi.fn()
+    const trashSession = vi.fn()
+    const row = { node, currentId: node.id, now: 0, onOpen, trashSession, t }
+    const view = render(<SessionNodeItem {...row} />)
+    fireEvent.click(screen.getByRole('button', { name: zh['menu.trashSession'] }))
+    expect(trashSession).toHaveBeenCalledExactlyOnceWith(node.id)
+    expect(onOpen).not.toHaveBeenCalled()
+    view.rerender(<SessionNodeItem {...row} useSessionAccess={() => false} />)
+    expect(screen.queryByRole('button', { name: zh['menu.trashSession'] })).toBeNull()
+  })
+
   it('blank New Session rows carry no menu, no time label, and no hover-card time', () => {
     vi.useFakeTimers()
     try {

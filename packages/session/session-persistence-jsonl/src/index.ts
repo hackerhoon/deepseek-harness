@@ -14,8 +14,8 @@ import {
   sessionFormatCatalog,
 } from '@deepseek-ai/dsh-session-format-catalog'
 import { readdirSync, type Dirent } from 'node:fs'
-import { open, mkdir, readdir, realpath, link, rm, stat, truncate } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { open, mkdir, readdir, realpath, link, rm, stat, truncate, rename, lstat, mkdtemp } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { scheduler } from 'node:timers/promises'
 import { createHash, randomBytes } from 'node:crypto'
@@ -347,6 +347,39 @@ function waitWithAbort<T>(operation: Promise<T>, signal?: AbortSignal): Promise<
  * flush, and never existed if the process crashes before that.
  */
 export class JsonlSessionPersistence extends SessionPersistence {
+  /** Move exactly one inactive session, under its exclusive writer lease. */
+  override async moveToTrash(id: SessionId): Promise<void> {
+    const source = await this.resolveCurrentLog(id)
+    const snapshot = await this.stat(id)
+    if (!source || !snapshot || snapshot.header.id !== id || this.hasPendingSession(id)) {
+      throw new Error('No closed session log')
+    }
+    const dir = dirname(source)
+    const root = resolve(this.root)
+    const canonicalRoot = await realpath(root)
+    const expected = resolve(sessionDir(canonicalRoot, snapshot.header.cwd, id))
+    if (resolve(dir) !== resolve(sessionDir(root, snapshot.header.cwd, id))
+      || resolve(dirname(dirname(dir))) !== root
+      || await realpath(dir) !== expected || !(await lstat(source)).isFile()) {
+      throw new Error('Unexpected session location')
+    }
+    const lease = await this.acquireLease(id, snapshot.header.cwd, dir)
+    try {
+      if (await this.resolveCurrentLog(id) !== source || await realpath(dir) !== expected
+        || !(await lstat(source)).isFile() || this.hasPendingSession(id)) {
+        throw new Error('Session changed while moving it')
+      }
+      const trash = join(canonicalRoot, '.trash')
+      await mkdir(trash, { recursive: true, mode: 0o700 })
+      if (await realpath(trash) !== trash) throw new Error('Unexpected trash location')
+      const destination = await mkdtemp(join(trash, 'removed-'))
+      await rename(dir, join(destination, basename(dir)))
+      this.coldLogMemo.delete(id)
+    } finally {
+      await lease.release()
+    }
+  }
+
   private root: string
   private compression: JsonlCompression
   /**

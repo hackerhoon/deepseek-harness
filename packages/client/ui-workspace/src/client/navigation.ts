@@ -96,7 +96,7 @@ export interface UiWorkspace {
    * @param sessionId - Session to archive.
    * @param options - `stopActivity` asks the Host to stop the Session's running work instead of refusing.
    */
-  archiveSession(sessionId: SessionId, options?: { readonly stopActivity?: boolean }): Promise<void>
+  archiveSession(sessionId: SessionId, options?: { readonly stopActivity?: boolean; readonly moveToTrash?: boolean }): Promise<void>
   /**
    * Unarchive a Session, restoring it to its recorded Workspace position.
    * @param sessionId - Session to unarchive.
@@ -415,7 +415,10 @@ class UiWorkspaceService extends Service implements UiWorkspace {
     throw new Error(message)
   }
 
-  async archiveSession(sessionId: SessionId, options: { readonly stopActivity?: boolean } = {}): Promise<void> {
+  async archiveSession(
+    sessionId: SessionId,
+    options: { readonly stopActivity?: boolean; readonly moveToTrash?: boolean } = {},
+  ): Promise<void> {
     await this.workspaces.archiveSession(sessionId, options)
     if (this.mainReference?.sessionId === sessionId) this.clearMain()
   }

@@ -8,6 +8,7 @@
     "src"
   ],
   "references": [
+    { "path": "../../web/web" },
     { "path": "../../credentials/authorization" },
     { "path": "../../host/webserver" },
     { "path": "../../util/brand" },

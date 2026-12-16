@@ -56,7 +56,7 @@ export interface ToolBridgeOptions {
  * @returns the raw MCP result. Rejects with {@link McpSessionRefused} when the server refused the attempt's own
  *   request because it no longer knows the session.
  */
-export type McpToolSend = (args: Record<string, unknown>, execution: ToolExecution) => Promise<unknown>
+export type McpToolSend = (args: Record<string, unknown>, execution: Pick<ToolExecution, 'signal'>) => Promise<unknown>
 
 /** What a request reports when the server refused it for its session and no second attempt returned a result. */
 const SESSION_EXPIRED_NOT_RUN = 'MCP server session expired; this call was not run. A new call may succeed after the client reconnects. State the server kept for the expired session may be lost.'

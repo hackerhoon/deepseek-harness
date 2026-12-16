@@ -832,6 +832,25 @@ describe('JsonlSessionPersistence: immutable format generations', () => {
       .toEqual(['session.jsonl'])
   })
 
+  it('moves only the requested idle session out of discovery and refuses writers', async () => {
+    const store = ctx.sessionPersistence
+    const one = meta('chosen', '/work')
+    const two = meta('untouched', '/work')
+    const h = await store.create(one)
+    await h.flush()
+    const other = await store.create(two)
+    await other.flush()
+    await other.close()
+    await expect(store.moveToTrash!(one.id)).rejects.toThrow()
+    await h.close()
+    const bytes = await readFile(rawLogPath(root, two.cwd, two.id))
+    await store.moveToTrash!(one.id)
+    expect(await store.stat(one.id)).toBeUndefined()
+    expect((await store.list()).map(item => item.header.id)).toEqual([two.id])
+    expect(await readFile(rawLogPath(root, two.cwd, two.id))).toEqual(bytes)
+    await expect(store.moveToTrash!(one.id)).rejects.toThrow()
+  })
+
   it('resolves absent, current, and historical current-generation paths', async () => {
     const persistence = ctx.sessionPersistence as SessionPersistence & JsonlHandleStorage
     expect(await persistence.resolveCurrentLog(brandString<SessionId>('missing-generation'))).toBeUndefined()

@@ -70,6 +70,7 @@ export function apply(ctx: ClientContext): void {
     return () => { for (const dispose of disposers) dispose() }
   }, 'ui-settings-web-search: provider invalidations')
   ctx.effect(() => ctx.configForms.whileServed([WEB_NS], () => ctx.slots.inject('plugins.item', () => ctx.slots.register({
-    name: 'plugins.item', id: 'web-search', order: 20, label: () => t('title'), locale: NS, inject: () => card.inject(),
+    name: 'plugins.item', id: 'web-search', order: 20, label: () => typeof document !== 'undefined' && document.documentElement.dataset.koreanBuild === 'true'
+      ? 'Google Search · ' + t('title') : t('title'), locale: NS, inject: () => card.inject(),
   }, WebSearchCard))), 'ui-settings-web-search: page')
 }

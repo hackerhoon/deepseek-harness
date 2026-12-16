@@ -204,6 +204,11 @@ SDK 通过旧版通知或现代协议订阅接收工具列表变化。监督器�
 -----
 
 <a id="model-experience"></a>
+
+### DSH 韩国版配置
+
+本地 Google 标准输入输出配置使用服务器名称 `google_search` 和 `DSH_GOOGLE_GROUNDING_ONLY=1`。当服务器提供 `gemini_web_search` 工具时，同一传输层会在网络搜索提供方选择器中注册 `google-search`。移除工具也会移除提供方。搜索要求 HTTP 来源链接，并保留插件已有的配额统计。
+
 ## 模型体验
 
 ### 已发现的 MCP 工具

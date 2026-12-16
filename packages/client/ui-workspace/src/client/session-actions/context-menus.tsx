@@ -12,6 +12,7 @@ import type {
 
 type Actions = Omit<PinSessionInjected & ArchiveSessionInjected, 'hooks'>
   & ForkSessionInjected & RenameSessionInjected & SessionIdInjected
+  & { readonly trashSession: (sessionId: SessionId) => void }
   & { readonly markSession: (sessionId: SessionId, unread: boolean) => void }
 
 /**
@@ -88,4 +89,9 @@ export function registerSessionMenus(ctx: Context, actions: Actions): void {
       run: () => { (restoring ? actions.unarchiveSession : actions.archiveSession)(target.sessionId) },
     }]
   })
+  register('trash', 700, ['workspace/archiveSession'], target => allowed(target, 'workspace/archiveSession') ? [{
+    id: 'trash', label: t('menu.trashSession'),
+    icon: { key: 'workspace.delete' }, separatorBefore: true, afterContent: true,
+    run: () => { actions.trashSession(target.sessionId) },
+  }] : [])
 }

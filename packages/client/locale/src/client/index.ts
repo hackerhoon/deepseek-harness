@@ -20,6 +20,7 @@ import {
   LOCALE_ID_PATTERN, LOCALE_IDS, LOCALE_PREFERENCE_FIELD, LOCALE_SETTINGS_NAMESPACE,
   type BuiltInLocaleId, type LocaleId, type LocaleSettings,
 } from '../locale-settings.ts'
+import { koreanTemplates } from '../locales/ko.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type CommonKey } from '../locales/index.ts'
 import {
   en as settingsEn, ja as settingsJa, es as settingsEs, fr as settingsFr,
@@ -482,6 +483,10 @@ export class LocaleRuntime {
     for (const locale of chain) {
       const value = locales?.get(localeKey(locale))?.[key]
       if (value !== undefined) return value
+      if (locale === 'ko') {
+        const source = locales?.get('en')?.[key]
+        if (source !== undefined && Object.hasOwn(koreanTemplates, source)) return koreanTemplates[source]
+      }
     }
     return undefined
   }
@@ -521,6 +526,8 @@ export class LocaleRuntime {
  * Host preference may replace this provisional value after plugin activation.
  */
 function resolveInitialLocale(locales: readonly LocaleDefinition[], languages?: readonly string[]): LocaleId {
+  if (locales.some(item => item.id === 'ko') && typeof document !== 'undefined'
+    && document.documentElement.dataset.koreanBuild === 'true') return 'ko'
   return detectBrowserLocale(locales, languages) ?? FALLBACK_LOCALE
 }
 
@@ -580,7 +587,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
   }
   const host = ctx.configForms.get<LocaleSettings>(LOCALE_SETTINGS_NAMESPACE)
   const locale = new LocaleRuntime(ctx, host, bootstrap)
-  for (const [id, label] of [['ja', '日本語'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['ru', 'Русский'], ['pt', 'Português']] as const) {
+  for (const [id, label] of [['ko', '한국어'], ['ja', '日本語'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['ru', 'Русский'], ['pt', 'Português']] as const) {
     ctx.effect(() => locale.addLanguage({ id, label, fallback: 'en' }), `locale: ${id} language`)
   }
   ctx.effect(() => locale.register(COMMON_NS, { zh, en, ja, es, fr, de, ru, pt }), 'locale: common dictionaries')

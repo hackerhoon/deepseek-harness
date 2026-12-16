@@ -34,8 +34,8 @@ export function definePairingElement(
       if (this.dispose !== undefined) return
       const view = this.ownerDocument.defaultView
       if (view === null) return
-      const language = view.navigator.language.toLowerCase()
-      const t = language.startsWith('zh') ? locales.zh : locales.en
+      const language = view.navigator.userAgent.includes('DSHKorea') ? 'ko' : view.navigator.language.toLowerCase()
+      const t = locales[language.slice(0, 2) as keyof typeof locales] ?? locales.en
       const label = labels[language.replace(/-.*/, '')] ?? labels.en
       this.dispose = mount(this, styles, t, label, {
         request: view.fetch.bind(view), navigate(url) { view.location.href = url },

@@ -144,6 +144,18 @@ declare module '@deepseek-ai/cordis' {
 
   interface Events {
     /**
+     * Flush and release an idle session before moving its log to the trash.
+     * @param request - the session whose owner must release the writer.
+     * @mode parallel
+     */
+    'workspace/session-releasing'(request: SessionActivityRequest): Promise<void> | void
+    /**
+     * Notify listeners that the session log has left the workspace index.
+     * @param request - the session that was moved to the trash.
+     * @mode emit
+     */
+    'workspace/session-trashed'(request: SessionActivityRequest): void
+    /**
      * Ask the composed providers what still runs for a session before it is
      * archived. A listener prepends its own {@link SessionActivity} entries to
      * the result of `next()`; the registry's innermost callback returns an
@@ -606,6 +618,53 @@ export class WorkspaceRegistry extends Service {
       await this.setState({
         ...state,
         pinnedSessionIds: state.pinnedSessionIds.filter(id => id !== sessionId),
+      })
+    })
+  }
+
+  /**
+   * Move one idle session to the trash and preserve its workspace and linked sessions.
+   * @param sessionId - the selected session.
+   * @returns a promise that resolves when the workspace no longer lists the session.
+   */
+  trashSession(sessionId: SessionId): Promise<void> {
+    return this.enqueueOperation(async () => {
+      const storage = this.ctx.sessionPersistence
+      if (!(await this.sessionKnown(sessionId))) {
+        throw new WorkspaceUnknownSessionError(sessionId, 'archive')
+      }
+      const ensureIdle = async (): Promise<void> => {
+        const activity = await this.ctx.waterfall(
+          'workspace/session-activity', { sessionId }, () => Promise.resolve([]),
+        )
+        if (activity.length > 0) throw new WorkspaceActiveSessionError(sessionId, activity)
+      }
+      await ensureIdle()
+      if (!storage.moveToTrash) throw new Error('Session trash is unavailable for this storage')
+      const before = this.requireState()
+      const gated = before.archivedSessionIds.includes(sessionId)
+      // The archive gate prevents new turns while the owner drains its writer.
+      if (!gated) await this.setState({
+        ...before, archivedSessionIds: [...before.archivedSessionIds, sessionId],
+        pinnedSessionIds: before.pinnedSessionIds.filter(id => id !== sessionId),
+      })
+      try {
+        await ensureIdle()
+        await this.ctx.parallel('workspace/session-releasing', { sessionId })
+        if (this.ctx.get('sessions')?.get(sessionId)) throw new Error('Session still has an owner')
+        await storage.moveToTrash(sessionId)
+      } catch (error) {
+        if (!gated) await this.setState(before)
+        throw error
+      }
+      this.headers.delete(sessionId)
+      this.sessionPaths.delete(sessionId)
+      this.missingSessionPaths.delete(sessionId)
+      this.invalidSessionPaths.delete(sessionId)
+      this.ctx.emit('workspace/session-trashed', { sessionId })
+      await this.setState({
+        ...before, archivedSessionIds: before.archivedSessionIds.filter(id => id !== sessionId),
+        pinnedSessionIds: before.pinnedSessionIds.filter(id => id !== sessionId),
       })
     })
   }

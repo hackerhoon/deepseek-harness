@@ -54,7 +54,7 @@ import { createWorkspaceShortcutControls, installWorkspaceShortcuts } from './sh
 import { UiWorkspaceService } from './navigation.ts'
 import { createWorkspaceViewStore } from './stores.ts'
 import { WorkspaceBrowser } from './rows/WorkspaceBrowser.tsx'
-import { ArchiveSessionRowButton, SessionArchiveConfirmDialog } from './session-actions/ArchiveSession.tsx'
+import { ArchiveSessionRowButton, SessionArchiveConfirmDialog, TrashSessionHeaderButton } from './session-actions/ArchiveSession.tsx'
 import { derive } from './session-actions/derived.ts'
 import { registerSessionMenus } from './session-actions/context-menus.tsx'
 import { PinSessionRowButton } from './session-actions/PinSession.tsx'
@@ -225,6 +225,21 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   // its bound hook.
   const renameRequest = derive(shortcutControls.state, state => state.renameTarget)
   const archiveRequest = createSnapshotStore<SessionArchiveConfirmRequest | null>(null)
+  const trashSession = (sessionId: SessionId): void => {
+    const summary = sessions.list.getSnapshot().byId[sessionId]
+    if (!summary) return
+    const ko = ctx.locale.getSnapshot().active === 'ko'
+    const title = summary.blank ? ctx.locale.bind(NS)('session.new') : summary.displayTitle || sessionId
+    const message = ko
+      ? '“' + title + '” 세션을 삭제할까요?\n이 대화만 휴지통으로 이동합니다. 작업 공간과 파일은 유지됩니다.'
+      : 'Move “' + title + '” to the session trash? Workspace files will be kept.'
+    if (!window.confirm(message)) return
+    uiWorkspace.archiveSession(sessionId, { moveToTrash: true }).catch((reason: unknown) => {
+      const busy = activeSessionRefusal(reason) !== undefined
+      if (busy) window.alert(ko ? '진행 중인 작업이 있습니다. 종료한 뒤 다시 시도하세요.' : 'Wait for the running work to finish.')
+      else window.alert(ko ? '세션을 삭제하지 못했습니다. 잠시 후 다시 시도하세요.' : 'Could not move this session to trash.')
+    })
+  }
   const requestSessionRename = shortcutControls.rename
   const unarchiveSession = (sessionId: SessionId): void => {
     uiWorkspace.unarchiveSession(sessionId).catch((reason: unknown) => {
@@ -400,6 +415,7 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     searchSessions,
     searchResultLimit: sessions.searchResultLimit,
     requestSessionRename,
+    trashSession,
     notifyArchivedNotOpenable: () => { notify({ kind: 'archivedNotOpenable' }) },
     renameWorkspace: async (workspaceId, title) => { await workspaces.rename(workspaceId, title) },
     deleteWorkspace: async (workspaceId) => { await workspaces.delete(workspaceId) },
@@ -444,9 +460,14 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       kind: 'list', scope: 'root', inject: { hooks: { menuOpenState: menuOpenStateFactory, shortcuts: ctx.shortcuts.catalog } },
     } },
   }, SessionMenu))
+  ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
+    name: 'conversation.session.header.utilities', id: 'workspace.trash-session', order: -4,
+    locale: NS, inject: () => ({ trashSession }),
+  }, TrashSessionHeaderButton))
   registerSessionMenus(ctx, {
     ...pinInjected(), ...archiveInjected(), ...renameInjected(), ...forkInjected(), ...sessionIdInjected(),
     markSession,
+    trashSession,
   })
   ctx.slots.inject('sidebar.workspaces.session.row.action', function* () {
     yield ctx.slots.register({ name: 'sidebar.workspaces.session.row.action', id: 'archive', order: 100, locale: NS, inject: archiveInjected }, ArchiveSessionRowButton)

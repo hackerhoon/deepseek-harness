@@ -1,0 +1,35 @@
+# Optional web profile overlay for the user's local Mac.
+- id: agent-default-model
+  config:
+    provider: omlx
+    model: !!js process.env.DSH_OMLX_MODEL || 'local-model'
+- insert:
+    - id: korea-omlx
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: omlx
+        displayName: oMLX · Splash
+        apiKeyEnv: DSH_OMLX_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:8000/v1
+        models:
+          - id: !!js process.env.DSH_OMLX_MODEL || 'local-model'
+            name: !!js process.env.DSH_OMLX_LABEL || 'oMLX'
+            contextWindow: 262144
+            reasoningEfforts:
+              off:
+              low: low
+              medium: medium
+              high: high
+    - id: korea-google
+      disabled: !!js "!process.env.DSH_GOOGLE_DIR"
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: google_search
+        transport: stdio
+        command: !!js process.env.DSH_GOOGLE_DIR + '/.venv/bin/python'
+        args:
+          - !!js process.env.DSH_GOOGLE_DIR + '/server.py'
+        cwd: !!js process.env.DSH_GOOGLE_DIR
+        env:
+          DSH_GOOGLE_GROUNDING_ONLY: '1'

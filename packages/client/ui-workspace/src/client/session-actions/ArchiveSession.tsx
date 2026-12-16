@@ -7,12 +7,14 @@ import type {} from '@deepseek-ai/dsh-jobs/view'
 import type {} from '@deepseek-ai/dsh-schedule/client'
 import type {} from '@deepseek-ai/dsh-subagent/client'
 import {
-  Button, IconArchiveOutlineRegular, IconUnarchiveOutlineRegular, Modal, Tooltip,
+  Button, IconTrashOutlineRegular, IconArchiveOutlineRegular, IconUnarchiveOutlineRegular, Modal, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   ArchiveSessionInjected, SessionArchiveConfirmInjected, SessionArchiveConfirmProps, SessionArchiveConfirmRequest,
   SessionRowActionProps,
 } from '../contract/slots.ts'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import css from '../rows/Rows.module.css'
 import browserCss from '../rows/WorkspaceBrowser.module.css'
 
@@ -139,4 +141,19 @@ function activityLine(entry: SessionActivity, t: SessionArchiveConfirmProps['t']
     case 'schedule': return t(`archive.confirm.schedules.${plural}`, { n, names })
     default: return t(`archive.confirm.other.${plural}`, { kind: entry.kind, n })
   }
+}
+
+
+/** Keep deletion accessible in an open conversation when the sidebar is collapsed. */
+export function TrashSessionHeaderButton({ sessionId, useAccess, trashSession, t }:
+  PropsRuntime<'conversation.session.header.utilities'> & PropsLocale<'workspace'> & {
+    trashSession: (id: SessionId) => void
+  }) {
+  if (!useAccess('workspace/archiveSession')) return null
+  return (
+    <button type="button" className={css.deleteHeader} aria-label={t('menu.trashSession')}
+      title={t('menu.trashSession')} onClick={() => { trashSession(sessionId) }}>
+      <IconTrashOutlineRegular size={16} /><span>{t('menu.trashSession')}</span>
+    </button>
+  )
 }

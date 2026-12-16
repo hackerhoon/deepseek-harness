@@ -167,7 +167,9 @@ export class WorkspaceCommands {
    */
   async archiveSession(request: WorkspaceArchiveSessionRequest): Promise<WorkspaceArchiveValue> {
     try {
-      await this.ctx.workspaceRegistry.archiveSession(
+      if (request.moveToTrash === true) {
+        await this.ctx.workspaceRegistry.trashSession(request.sessionId)
+      } else await this.ctx.workspaceRegistry.archiveSession(
         request.sessionId,
         request.stopActivity === true ? { stopActivity: true } : {},
       )

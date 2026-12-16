@@ -326,6 +326,19 @@ describe('current version', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it.each(['1.0', '1.1.0'])('offers the right update path to Android %s', (version) => {
+    vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3')
+    const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('DSHKorea/' + version + ' Android')
+    try {
+      const view = render(<CurrentVersionRow {...kit} t={t} useChannel={inactiveUseChannel} />)
+      expect(view.getByText('Android 앱 업데이트')).toBeTruthy()
+      if (version === '1.0') expect(view.getByText(/⌘P/)).toBeTruthy()
+      else expect(view.getByRole('link', { name: '업데이트 확인' }).getAttribute('href')).toBe('/.dsh-korea/android-updates')
+    } finally {
+      ua.mockRestore()
+    }
+  })
+
   it('omits the row when a partial build has no version metadata', () => {
     vi.stubEnv('DSH_CLIENT_VERSION', undefined)
     const view = render(<CurrentVersionRow {...kit} t={t} useChannel={inactiveUseChannel} />)

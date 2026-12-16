@@ -204,6 +204,11 @@ Read these pages when the package-level contract is not enough. They move from t
 -----
 
 <a id="model-experience"></a>
+
+### DSH Korea profile
+
+The local Google stdio profile opts in with server name `google_search` and `DSH_GOOGLE_GROUNDING_ONLY=1`. When the server offers `gemini_web_search`, the same transport registers `google-search` for the web provider picker. Removing the tool withdraws the provider. Searches require HTTP citations and preserve the plugin's existing quota accounting.
+
 ## Model Experience
 
 ### Discovered MCP tools

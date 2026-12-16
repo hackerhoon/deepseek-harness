@@ -48,10 +48,30 @@ const zh: Record<PairingLocaleKey, string> = {
 }
 
 /** Public dictionaries embedded in the anonymous script before application startup. */
-export const pairingLocales = { en, zh }
+export const pairingLocales = { en, zh, ko: {
+  pairTitle: '이 기기 연결',
+  pairHint: '연결을 요청하고 Mac의 설정 → 원격 연결에서 코드가 같은지 확인한 뒤 승인하세요.',
+  pairCreating: '승인 요청 중…',
+  pairWaiting: 'Mac에서 승인을 기다리고 있습니다…',
+  pairCancelling: '요청 취소 중…',
+  pairReplacing: '기존 요청을 취소하고 다시 요청하는 중…',
+  pairChecking: '로그인 상태 확인 중…',
+  pairRecovering: '자동으로 다시 연결하는 중…',
+  pairRateLimited: '요청이 많아 잠시 후 다시 시도합니다.',
+  pairRateLimitError: '요청이 많습니다. 잠시 후 다시 요청하세요.',
+  pairCheckError: '로그인을 확인할 수 없습니다. 네트워크를 확인하고 다시 요청하세요.',
+  pairCode: '연결 코드',
+  pairRemaining: '{time} 후 만료',
+  pairDenied: '요청이 거절되었습니다. 다시 요청할 수 있습니다.',
+  pairExpired: '시간이 만료되었습니다. 다시 요청하세요.',
+  pairError: '기기 연결에 실패했습니다. 네트워크를 확인하고 다시 요청하세요.',
+  pairCreateError: '연결을 요청하지 못했습니다. 네트워크를 확인하고 다시 요청하세요.',
+  pairCancel: '요청 취소',
+  pairAgain: '다시 요청',
+} satisfies Record<PairingLocaleKey, string> }
 
 /** Labels for the anonymous method and its initial request action. */
 export const pairingMethodLabels: Readonly<Record<string, string> & { en: string }> = {
-  en: 'Request to pair', zh: '申请配对', de: 'Kopplung anfordern', es: 'Solicitar vinculación',
+  ko: '연결 요청', en: 'Request to pair', zh: '申请配对', de: 'Kopplung anfordern', es: 'Solicitar vinculación',
   fr: 'Demander l’association', ja: 'ペアリングを申請', pt: 'Solicitar pareamento', ru: 'Запросить сопряжение',
 }

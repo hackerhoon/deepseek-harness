@@ -63,7 +63,16 @@ export function WebSearchCard(props: WebSearchCardProps) {
   const resetMessagesBaseUrl = useCallback(() => { resetField('messagesBaseURL') }, [resetField])
   const editMaxUses = useCallback((text: string) => { edit('maxUses', text) }, [edit])
   const resetMaxUses = useCallback(() => { resetField('maxUses') }, [resetField])
-  if (props.view === 'summary') return t('description')
+  if (props.view === 'summary') {
+    const google = state.search.options.find(option => option.id === 'google-search')
+    if (!google) return t('description')
+    const status = google.missing || !google.title
+      ? t('description')
+      : state.search.selected === google.id
+        ? props.resolveText({ en: 'Selected for web searches', ko: '기본 웹 검색으로 사용 중' })
+        : props.resolveText({ en: 'Available for web searches', ko: '웹 검색 제공자로 선택 가능' })
+    return <><strong>{providerLabel(t, google)}</strong> · {status}</>
+  }
   const disabled = !state.writable || state.saving
   const menuDisabled = disabled || state.selectionBlocked
   const { search, fetch } = state

@@ -125,6 +125,8 @@ export interface WorkspaceInsertSessionBeforeRequest {
 
 /** Session requested for archival from Workspace grouping surfaces. */
 export interface WorkspaceArchiveSessionRequest {
+  /** Request removal instead of archive. Never grants permission to stop work. */
+  readonly moveToTrash?: boolean
   readonly sessionId: SessionId
   /**
    * Stop the Session's running work — its turn, subagent descendants, owned

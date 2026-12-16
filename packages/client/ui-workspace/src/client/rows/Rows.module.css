@@ -487,3 +487,42 @@
     transition: none;
   }
 }
+
+/* A separate affordance keeps session removal independent of workspace deletion. */
+.deleteSession,
+.deleteHeader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 0;
+  border-radius: var(--dsw-radius-xs);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0;
+  height: 28px;
+  min-width: 28px;
+}
+.deleteSession {
+  order: 5;
+  margin-block: -4px;
+}
+.deleteHeader {
+  gap: 5px;
+  padding: 0 7px;
+  font: inherit;
+  font-size: 12px;
+}
+.deleteSession:is(:hover,:focus-visible),
+.deleteHeader:is(:hover,:focus-visible) {
+  color: light-dark(#b1292d, #ff8a89);
+  background: rgb(225 62 67 / 10%);
+}
+@media (hover: none) {
+  .deleteSession, .deleteHeader { min-width: 34px; min-height: 34px; }
+}
+@media (max-width: 640px) {
+  .deleteHeader span { display: none; }
+}

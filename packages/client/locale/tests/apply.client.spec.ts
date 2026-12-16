@@ -156,7 +156,7 @@ describe('locale apply', () => {
     const { entry, instance, face } = faceOf(b.slots)
     // The inject-time re-sync sealed the init window: the mirror is current.
     expect(instance.getSnapshot().active).toBe('en')
-    expect(instance.getSnapshot().options.map(o => o.id).sort()).toEqual([...SHIPPED_LOCALE_IDS].sort())
+    expect(instance.getSnapshot().options.map(o => o.id).sort()).toEqual([...SHIPPED_LOCALE_IDS, 'ko'].sort())
     // Copy rides the standard locale seat: the entry declares the namespace.
     expect(entry.locale).toBe(SETTINGS_NS)
     expect(locale.bind(SETTINGS_NS)('language.title')).toBe('Language')
@@ -185,6 +185,7 @@ describe('locale apply', () => {
     expect(instance.getSnapshot().options).toEqual([
       { id: 'zh', label: '中文' },
       { id: 'en', label: 'English' },
+      { id: 'ko', label: '한국어' },
       { id: 'ja', label: '日本語' },
       { id: 'es', label: 'Español' },
       { id: 'fr', label: 'Français' },
@@ -195,10 +196,11 @@ describe('locale apply', () => {
     ])
 
     await languagePack.dispose()
-    expect(instance.getSnapshot().options.map(option => option.id)).toEqual(['zh', 'en', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])
+    expect(instance.getSnapshot().options.map(option => option.id)).toEqual(['zh', 'en', 'ko', 'ja', 'es', 'fr', 'de', 'ru', 'pt'])
   })
 
   it.each([
+    ['ko', '한국어', '언어', '취소'],
     ['ja', '日本語', '言語', 'キャンセル'],
     ['es', 'Español', 'Idioma', 'Cancelar'],
     ['fr', 'Français', 'Langue', 'Annuler'],

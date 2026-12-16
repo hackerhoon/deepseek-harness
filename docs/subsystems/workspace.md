@@ -738,6 +738,13 @@ pinSession(sessionId: SessionId): Promise<void>
 unpinSession(sessionId: SessionId): Promise<void>
 
 /**
+ * Move one idle session to the trash and preserve its workspace and linked sessions.
+ * @param sessionId - the selected session.
+ * @returns a promise that resolves when the workspace no longer lists the session.
+ */
+trashSession(sessionId: SessionId): Promise<void>
+
+/**
  * Resolve by canonical directory path without creating or mutating a
  * workspace. A missing path rejects during `realpath`; an existing unowned
  * directory returns `undefined`.
@@ -797,6 +804,23 @@ Admit optional follow-up work after durable archival and any stop requests. Disp
 
 Source: [`packages/workspace/workspace/src/index.ts`](../../packages/workspace/workspace/src/index.ts)
 
+<a id="workspacesession-releasing--parallel"></a>
+
+#### `workspace/session-releasing` — parallel
+
+Flush and release an idle session before moving its log to the trash.
+
+```ts cordis-catalog
+/**
+ * Flush and release an idle session before moving its log to the trash.
+ * @param request - the session whose owner must release the writer.
+ * @mode parallel
+ */
+'workspace/session-releasing'(request: SessionActivityRequest): Promise<void> | void
+```
+
+Source: [`packages/workspace/workspace/src/index.ts`](../../packages/workspace/workspace/src/index.ts)
+
 <a id="workspacesession-stop--parallel"></a>
 
 #### `workspace/session-stop` — parallel
@@ -819,6 +843,23 @@ Stop a session's running work because the caller archived it with `stopActivity`
  * @mode parallel
  */
 'workspace/session-stop'(request: SessionActivityRequest): Promise<void> | void
+```
+
+Source: [`packages/workspace/workspace/src/index.ts`](../../packages/workspace/workspace/src/index.ts)
+
+<a id="workspacesession-trashed--emit"></a>
+
+#### `workspace/session-trashed` — emit
+
+Notify listeners that the session log has left the workspace index.
+
+```ts cordis-catalog
+/**
+ * Notify listeners that the session log has left the workspace index.
+ * @param request - the session that was moved to the trash.
+ * @mode emit
+ */
+'workspace/session-trashed'(request: SessionActivityRequest): void
 ```
 
 Source: [`packages/workspace/workspace/src/index.ts`](../../packages/workspace/workspace/src/index.ts)

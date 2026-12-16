@@ -514,6 +514,8 @@
     - id: web
       name: '@deepseek-ai/dsh-web'
       config:
+        # Personal Google integration is a default, so the profile can override it.
+        searchProvider: !!js "process.env.DSH_GOOGLE_DIR ? 'google-search' : undefined"
         fetchProvider: http
 
     - id: web-search-deepseek

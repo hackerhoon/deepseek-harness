@@ -218,6 +218,13 @@ export abstract class SessionPersistence extends Service {
   abstract flush(): Promise<void>
 
   /**
+   * Move a closed log out of discovery. Unsupported stores must reject deletion.
+   * @param id - the session with a closed log.
+   * @returns a promise that resolves once the log is in the trash.
+   */
+  moveToTrash?(id: SessionId): Promise<void>
+
+  /**
    * Observe one stored session without reading its event log or taking
    * ownership.
    *

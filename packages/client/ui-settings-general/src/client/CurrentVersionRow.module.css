@@ -5,3 +5,25 @@
   line-height: 22px;
   overflow-wrap: anywhere;
 }
+
+.mobile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 12px 0;
+}
+.mobile a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  text-decoration: none;
+}

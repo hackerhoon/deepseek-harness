@@ -226,6 +226,13 @@ describe('WebSearchCard', () => {
     expect(actions.resetField.mock.calls).toEqual([['messagesBaseURL'], ['maxUses']])
   })
 
+  it('shows the selected Google integration in the plugin list', () => {
+    const google = { id: 'google-search', title: 'Google Search · Gemini', missing: false }
+    renderPage({ ...shipped(), search: { selected: google.id, options: [google], kind: 'plugin', auto: false } }, 'summary')
+    expect(screen.getByText(google.title)).toBeTruthy()
+    expect(screen.getByText(/Selected for web searches/)).toBeTruthy()
+  })
+
   it('renders its one-liner alone in the summary view', () => {
     renderPage(shipped(), 'summary')
     expect(document.body.textContent).toBe(en.description)

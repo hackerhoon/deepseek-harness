@@ -4580,6 +4580,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['{AggregateError} naming each session whose flush failed; the remaining handles still flush.'],
       },
       {
+        signature: 'moveToTrash?(id: SessionId): Promise<void>',
+        description: 'Move a closed log out of discovery. Unsupported stores must reject deletion.',
+        parameters: [{ name: 'id', description: 'the session with a closed log.' }],
+        returns: 'a promise that resolves once the log is in the trash.',
+      },
+      {
         signature: 'abstract stat(id: SessionId, options?: SessionPersistenceStatOptions): Promise<SessionPersistenceSnapshot | undefined>',
         description: 'Observe one stored session without reading its event log or taking ownership.\n\nThe snapshot\'s `revision` is an opaque change token comparable only against revisions from the same service instance and session id: equal revisions may be treated as an unchanged log; unequal revisions promise nothing. Write-ownership churn does not change a revision. It exists for derived read-model caches keyed off `stat`/`list`; it plays no part in open, read, or resume.',
         parameters: [{ name: 'id', description: 'the stored session to observe.' }, { name: 'options', description: 'optional cancellation.' }],
@@ -6559,6 +6565,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'resolution after durability.',
       },
       {
+        signature: 'trashSession(sessionId: SessionId): Promise<void>',
+        description: 'Move one idle session to the trash and preserve its workspace and linked sessions.',
+        parameters: [{ name: 'sessionId', description: 'the selected session.' }],
+        returns: 'a promise that resolves when the workspace no longer lists the session.',
+      },
+      {
         signature: 'async resolveByPath(path: string): Promise<Workspace | undefined>',
         description: 'Resolve by canonical directory path without creating or mutating a workspace. A missing path rejects during `realpath`; an existing unowned directory returns `undefined`.',
         parameters: [{ name: 'path', description: 'Existing directory path in a fully qualified spelling.' }],
@@ -7508,12 +7520,28 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'request', description: 'newly archived Session; repeated archive requests do not dispatch.' }],
   },
   {
+    name: 'workspace/session-releasing',
+    mode: 'parallel',
+    signature: '\'workspace/session-releasing\'(request: SessionActivityRequest): Promise<void> | void',
+    summary: 'Flush and release an idle session before moving its log to the trash.',
+    description: 'Flush and release an idle session before moving its log to the trash.',
+    parameters: [{ name: 'request', description: 'the session whose owner must release the writer.' }],
+  },
+  {
     name: 'workspace/session-stop',
     mode: 'parallel',
     signature: '\'workspace/session-stop\'(request: SessionActivityRequest): Promise<void> | void',
     summary: 'Stop a session\'s running work because the caller archived it with `stopActivity`; the archive set is durable when this dispatches.',
     description: 'Stop a session\'s running work because the caller archived it with `stopActivity`; the archive set is durable when this dispatches. Each provider stops its own families — cancelling a turn, its subagent descendants, owned jobs, or active schedules — through the same cancel paths the user\'s own stop actions use, so the session log ends every open turn regularly and a later unarchive can continue the conversation. Listeners issue their stop requests without waiting for running work to settle; a listener may await its own durability barrier. A rejection is logged by the registry and does not undo the archive.',
     parameters: [{ name: 'request', description: 'the session being archived.' }],
+  },
+  {
+    name: 'workspace/session-trashed',
+    mode: 'emit',
+    signature: '\'workspace/session-trashed\'(request: SessionActivityRequest): void',
+    summary: 'Notify listeners that the session log has left the workspace index.',
+    description: 'Notify listeners that the session log has left the workspace index.',
+    parameters: [{ name: 'request', description: 'the session that was moved to the trash.' }],
   },
   {
     name: 'workspace/session-unarchiving',
@@ -14337,7 +14365,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'WorkspaceArchiveSessionRequest',
-    declaration: 'export interface WorkspaceArchiveSessionRequest {\n    readonly sessionId: SessionId;\n    readonly stopActivity?: boolean;\n}',
+    declaration: 'export interface WorkspaceArchiveSessionRequest {\n    readonly moveToTrash?: boolean;\n    readonly sessionId: SessionId;\n    readonly stopActivity?: boolean;\n}',
   },
   {
     name: 'WorkspaceArchiveValue',

@@ -62,6 +62,11 @@ kind: "package-reference"
 -----
 
 <a id="model-experience"></a>
+
+### DSH 韩国版搜索选择
+
+韩国版在提供方页面标注 Google Search。摘要根据主机已注册的提供方和当前选择，区分选中的 Google 提供方、其他选项和未连接状态。
+
 ## 模型体验
 
 无，本包是浏览器侧的设置界面，不注册任何模型面。

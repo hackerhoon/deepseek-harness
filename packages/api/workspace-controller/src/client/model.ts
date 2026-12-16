@@ -192,11 +192,12 @@ export class ClientWorkspaceModel implements WorkspaceFollowSink {
    */
   async archiveSession(
     sessionId: WorkspaceArchiveSessionRequest['sessionId'],
-    options: Pick<WorkspaceArchiveSessionRequest, 'stopActivity'> = {},
+    options: Pick<WorkspaceArchiveSessionRequest, 'stopActivity' | 'moveToTrash'> = {},
   ): Promise<RemoteResult<WorkspaceArchiveValue>> {
     const requestSeq = ++this.archiveRequestSeq
     const result = await this.remote.archiveSession({
       sessionId,
+      ...(options.moveToTrash === true ? { moveToTrash: true } : {}),
       ...(options.stopActivity === true ? { stopActivity: true } : {}),
     })
     if (result.ok && requestSeq === this.archiveRequestSeq) {

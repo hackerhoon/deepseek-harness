@@ -291,6 +291,9 @@ describe('WorkspaceController commands', () => {
     // the stop providers first.
     const stops: string[] = []
     const stopListening = ctx.on('workspace/session-stop', ({ sessionId }) => { stops.push(String(sessionId)) })
+    await expect(controller.archiveSession({ sessionId: session.id, stopActivity: true, moveToTrash: true }))
+      .rejects.toMatchObject({ code: 'workspace/session-active' })
+    expect(stops).toEqual([])
     await expect(controller.archiveSession({ sessionId: session.id, stopActivity: true }))
       .resolves.toEqual({ archivedSessionIds: [session.id] })
     expect(stops).toEqual([String(session.id)])

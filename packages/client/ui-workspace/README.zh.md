@@ -283,6 +283,11 @@ Workspace 与 Session 悬浮卡片会复制对应行被截断的值：激活 Wor
 客户端 `workspace/archive-notice` 瀑布为现有归档提示提供本地化的后续文本与色调。已接纳的后台操作失败时，`workspace/archive-followup-failed` 替换该提示；已宣告的后续工作未执行即结束时，`workspace/archive-followup-settled` 恢复普通提示；两者都保留撤销和归档筛选操作。「归档所有会话」只提示归档数量，随后以本次归档的 id 发出 `workspace/sessions-archived`；监听方通过 `workspace/archive-followup-failed` 按会话报告后续失败。
 
 <a id="model-experience"></a>
+
+### DSH 韩国版会话管理
+
+每行会话都有单独的垃圾桶按钮，空会话也一样。对话顶部也提供删除操作。所有者确认删除单个会话后，主机检查是否有运行中的任务，并将日志移到会话垃圾桶。工作区文件保留在原处。
+
 ## 模型体验
 
 无。该包是浏览器端 UI 插件层，不注册任何面向模型的内容。

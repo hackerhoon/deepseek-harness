@@ -36,6 +36,8 @@ export function CurrentVersionRow({ t, useChannel, unlock }: CurrentVersionRowPr
     void unlock()
   }, [unlock])
   const version = process.env.DSH_CLIENT_VERSION
+  const android = typeof navigator === 'undefined' ? undefined
+    : /DSHKorea\/(\d+\.\d+(?:\.\d+)?) Android/.exec(navigator.userAgent)?.[1]
   if (version === undefined) return null
   const state = snapshot.state
   const canUnlock = unlock !== undefined
@@ -61,6 +63,14 @@ export function CurrentVersionRow({ t, useChannel, unlock }: CurrentVersionRowPr
       >
         {t('general.currentVersion', { version })}
       </div>
+      {android && (
+        <div className={css.mobile}>
+          <div><strong>Android 앱 업데이트</strong><br />앱 버전 {android}</div>
+          {android === '1.0'
+            ? <span>Mac에서 ⌘P를 눌러 새 APK를 설치하세요.</span>
+            : <a href="/.dsh-korea/android-updates">업데이트 확인</a>}
+        </div>
+      )}
       {canUnlock && (
         <Modal
           open={confirming}
