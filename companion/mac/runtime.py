@@ -1,6 +1,7 @@
 """Copy only the installed production closure and keep all links bundle-relative."""
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -37,6 +38,8 @@ def stage(src):
 
     def ignore(folder, names):
         exclude = {n for n in names if n in omitted or n.endswith((".map", ".tsbuildinfo", ".pyc", ".d.ts", ".d.mts"))}
+        if workspace and Path(folder) == src / "native":
+            exclude.add("tests")
         if workspace and Path(folder) == src:
             exclude.update(n for n in names if n in {
                 "src", "tests", "scripts", "tsdown.config.ts", "tsconfig.client.json", "tsconfig.host.json", "tsconfig.json",
@@ -71,8 +74,14 @@ for src, dst in paths.items():
     if name == "@deepseek-ai/dsh-experimental-inspector":
         for path in (dst / "lib/devtools").rglob("*.js"):
             data = path.read_bytes()
-            if os.fsencode(root) in data:
-                path.write_bytes(data.replace(os.fsencode(root), b"/dsh"))
+            # DevTools bundles an optional external CrUX lookup. Keep its browser
+            # credential out of our distribution, including builds from upstream.
+            clean = re.sub(rb"records:queryRecord[?]key=AIza[\w-]+", b"records:queryRecord", data)
+            if re.search(rb"AIza[\w-]{30,}", clean):
+                raise RuntimeError("Unexpected embedded DevTools API key")
+            clean = clean.replace(os.fsencode(root), b"/dsh")
+            if clean != data:
+                path.write_bytes(clean)
     if name == "@deepseek-ai/dsh-cua-animations":
         import hashlib
         exe = dst / "native/bin/darwin-arm64/dsh-cua-animator"
