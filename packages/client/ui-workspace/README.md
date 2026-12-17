@@ -11,7 +11,9 @@ Desktop and Web interactions follow the [product analytics policy](../product-an
 
 ## Summary
 
-This package lets users browse grouped or flat Session lists, choose a Workspace for a new Session, and manage Workspaces and Sessions through add, rename, reorder, search, fork, archive, and Workspace deletion; the Session row menu and its hover buttons are slot lists that client plugins extend. Pending interactions appear as warning dots, and subagent- and side-origin Sessions remain hidden. An idle, unarchived Session row with active scheduled tasks shows a clock mark, and its hover card lists those tasks. Canonically distinct folder paths remain separate Workspaces. Adding a Workspace requires a composed directory picker; without one, adding is unavailable.
+Browse grouped or flat Sessions, change Workspace, and manage rows through menus and hover actions. Pending interactions show a warning dot. Idle, unarchived Sessions with scheduled tasks show a clock and next-task details. Subagent and side Sessions stay hidden. Distinct canonical paths remain separate Workspaces. Adding one requires a composed directory picker.
+
+When the optional Korean companion review service is available, the conversation header opens the same collaboration panel on desktop and mobile. It configures provider roles, models, reasoning levels and permission per Session and shows recent results.
 
 ## Table of Contents
 

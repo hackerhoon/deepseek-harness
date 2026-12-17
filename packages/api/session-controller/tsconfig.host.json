@@ -11,6 +11,8 @@
     "src/remote-events.ts",
     "src/session-resource.ts",
     "src/agent.ts",
+    "src/review.ts",
+    "src/review-runner.ts",
     "src/assistant-stream.ts",
     "src/catalog.ts",
     "src/commands.ts",

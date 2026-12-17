@@ -646,3 +646,44 @@ declare module '@deepseek-ai/cordis' {
 
 /** JSON-compatible projection value accepted by list consumers. */
 export type SessionProjectionValue = JsonValue
+
+/** Saved reviewer configuration belongs to a single owner Session. */
+export interface ReviewSettings {
+  model: string
+  effort: string
+  role: 'plan' | 'implement' | 'review' | 'final'
+  permission: 'read' | 'workspace'
+  instruction: string
+  automatic: boolean
+}
+
+/** Native adapters supported by the Korean companion profile. */
+export type Reviewer = 'codex' | 'antigravity'
+
+/** Public model label and exact supported effort levels. */
+export interface ReviewModel {
+  id: string
+  title: string
+  levels: Record<string, string>
+}
+
+/** Immutable settings and result of one native turn. */
+export interface ReviewEntry {
+  id: string
+  provider: Reviewer
+  settings: ReviewSettings
+  time: number
+  status: 'running' | 'pass' | 'changes' | 'inconclusive' | 'answered' | 'error' | 'cancelled'
+  request: string
+  text: string
+  delivered?: boolean
+}
+
+/** Owner-only review history shared by the desktop and phone. */
+export interface ReviewState {
+  settings: Record<Reviewer, ReviewSettings>
+  threads: Partial<Record<Reviewer, string>>
+  entries: ReviewEntry[]
+  feedback: boolean
+  revision: number
+}

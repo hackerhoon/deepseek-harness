@@ -39,7 +39,8 @@ CHECKS = ['packages/client/ui-settings-general/tests', 'packages/client/ui-setti
           'packages/client/remote-connection/tests', 'packages/api/workspace-controller/tests',
           'packages/workspace/workspace/tests/workspace.spec.ts', 'packages/session/session-persistence-jsonl/tests/jsonl.spec.ts',
           'packages/client/ui-workspace/tests','packages/client/locale/tests',
-          'packages/api/session-controller/tests/agent.host.spec.ts']
+          'packages/api/session-controller/tests/agent.host.spec.ts', 'packages/api/session-controller/tests/review.host.spec.ts',
+          'packages/experimental/liveshare/tests/endpoint-classification.spec.ts']
 
 def run(*args, cwd=ROOT, env=ENV, timeout=150, data=None, log=False):
     with LOG.open('ab') as sink:

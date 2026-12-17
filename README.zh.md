@@ -1,4 +1,22 @@
-# DeepSeek Harness
+# DeepSeek Harness 韩语社区版
+
+在 Mac 上运行 Harness，从 Android 或其他电脑接着工作。此版本基于 DeepSeek Harness，支持按会话为 Codex 和 Antigravity 分配不同任务和文件修改权限。
+
+**[下载 macOS 应用](https://github.com/hackerhoon/deepseek-harness/releases/latest/download/DSH-Korea-macOS-arm64.zip)** · **[下载 Android APK](https://github.com/hackerhoon/deepseek-harness/releases/latest/download/DSH-Korea.apk)** · [发行说明与 SHA-256](https://github.com/hackerhoon/deepseek-harness/releases/latest) · [安装和连接指南](companion/README.ko.md)
+
+| 设备 | 使用方法 |
+| --- | --- |
+| Apple Silicon Mac · macOS 14 及以上 | 解压 ZIP，将 **DSH 한국어.app** 复制到应用程序目录。此社区版本采用临时签名，尚未获得 Apple 公证。请等任务结束后再替换。 |
+| Android 11 及以上 | 安装公开 APK 并输入 Mac 的 HTTPS 地址。在 Mac 的**设置 → 远程连接**中确认配对。已有私人版应用可以继续使用。 |
+| 其他电脑 | 在 Mac 上按 ⌘L 查看连接说明，在同一 Tailscale 网络中的浏览器内连接。请保持 Mac 开机。 |
+
+在会话的 **협업** 面板中为已登录的 CLI 选择模型和推理强度。可以让一个模型实现功能或让两个模型审核同一任务。自动审核和修改请求默认关闭。所选服务会收到最近的请求和回答，并能读取工作目录。
+
+- 支持韩语界面、逐个删除会话及连接独立的 Google Search MCP 服务。连接后可在设置中查看搜索状态。
+- 应用不含模型权重、账户、服务器地址或个人证书。安装前请阅读[安全说明](SAFETY.zh.md)。
+- 下方上游开发文档中的 npm 命令会启动官方版本。韩语版请使用上述应用或阅读[源码构建指南](companion/README.ko.md)。
+
+---
 
 [English](README.md) | 中文
 

@@ -12,6 +12,8 @@ Desktop and Web interactions follow the [product analytics policy](../../client/
 
 `@deepseek-ai/dsh-api-session-controller` owns the Host `ctx.sessionController` service and the generated Client `session` and `skills` Remote namespaces. It serves Session lifecycle and history, human background-job kill, and user-invocable skill discovery. Use it through API Gateway when a Client needs operations addressed by a Session. For Agent-scoped file references, use [`dsh-file-reference`](../../context/file-reference/README.md).
 
+The Korean companion optionally enables the owner-only `review.exchange` endpoint with `DSH_REVIEW_BRIDGE`. Settings, native thread links and recent results are scoped to an existing Session. Automatic checks and feedback are opt-in. Only a single manually requested implementation may enable Workspace edits.
+
 ## Table of Contents
 
 - [Use this package](#use-this-package)

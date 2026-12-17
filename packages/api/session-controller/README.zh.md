@@ -12,6 +12,8 @@ kind: "package-reference"
 
 `@deepseek-ai/dsh-api-session-controller` 拥有 Host 的 `ctx.sessionController` 服务，以及生成的 Client `session` 和 `skills` Remote namespace。它提供 Session 生命周期与历史、人工后台任务终止和用户可调用 skill（技能）发现。当 Client 需要按 Session 寻址的操作时，请通过 API Gateway 使用它。Agent（智能体）范围的文件引用由 [`dsh-file-reference`](../../context/file-reference/README.zh.md) 提供。
 
+韩语伴侣应用通过 `DSH_REVIEW_BRIDGE` 启用仅限所有者的 `review.exchange` 接口。设置、原生会话链接和最近的结果按已有 Session 隔离。自动审核与反馈需要主动启用。仅允许手动请求的单个实现任务修改工作区。
+
 ## 目录
 
 - [使用本包](#use-this-package)

@@ -4,7 +4,16 @@ docs/subsystems/persistence.md
 docs/subsystems/persistence.zh.md
 docs/subsystems/workspace.md
 docs/subsystems/workspace.zh.md
+packages/api/session-controller/README.i18n.yaml
+packages/api/session-controller/README.md
+packages/api/session-controller/README.zh.md
 packages/api/session-controller/src/agent.ts
+packages/api/session-controller/src/index.ts
+packages/api/session-controller/src/review-runner.ts
+packages/api/session-controller/src/review.ts
+packages/api/session-controller/src/types.ts
+packages/api/session-controller/tests/review.host.spec.ts
+packages/api/session-controller/tsconfig.host.json
 packages/api/workspace-controller/src/client/model.ts
 packages/api/workspace-controller/src/client/service.ts
 packages/api/workspace-controller/src/commands.ts
@@ -38,10 +47,13 @@ packages/client/ui-workspace/src/client/rows/Rows.module.css
 packages/client/ui-workspace/src/client/rows/Rows.tsx
 packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
 packages/client/ui-workspace/src/client/session-actions/ArchiveSession.tsx
+packages/client/ui-workspace/src/client/session-actions/ReviewPanel.module.css
+packages/client/ui-workspace/src/client/session-actions/ReviewPanel.tsx
 packages/client/ui-workspace/src/client/session-actions/context-menus.tsx
 packages/client/ui-workspace/tests/rename-assembly.client.spec.tsx
 packages/client/ui-workspace/tests/rows.client.spec.tsx
 packages/client/ui-workspace/tests/session-menu-actions.client.spec.ts
+packages/experimental/liveshare/src/endpoint-classification.ts
 packages/extensions/cordis-client-runner/src/client/api-catalog.ts
 packages/extensions/cordis-client-runner/src/client/slot-catalog.ts
 packages/extensions/cordis-host-runner/src/api-catalog.ts
@@ -59,3 +71,4 @@ packages/session/session-persistence-jsonl/tests/jsonl.spec.ts
 packages/session/session-persistence/src/index.ts
 packages/workspace/workspace/src/index.ts
 pnpm-lock.yaml
+scripts/gen-cordis-catalog.ts

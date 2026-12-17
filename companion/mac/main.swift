@@ -5,7 +5,16 @@ import Security
 
 final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     let state = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/DSH Korea")
-    let repo = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("deepseek-harness")
+    let embedded = Bundle.main.resourceURL?.appendingPathComponent("runtime")
+    var bundled: Bool {
+        guard let path = embedded?.appendingPathComponent("BUNDLED").path else { return false }
+        return FileManager.default.fileExists(atPath: path)
+    }
+    var repo: URL {
+        if bundled, let folder = embedded { return folder }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("deepseek-harness")
+    }
+    let downloads = URL(string: "https://github.com/hackerhoon/deepseek-harness/releases/latest")!
     var mainWindow: NSWindow!
     var web: WKWebView!
     var updateShortcut: Any?
@@ -17,14 +26,17 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
     var quitting = false
     let label = NSTextField(labelWithString: "DSH 한국어를 시작하고 있습니다…")
     let progress = NSProgressIndicator()
-    var tail: String { (try? String(contentsOf: state.appendingPathComponent("host"), encoding: .utf8)) ?? "" }
+    var tail: String { (try? String(contentsOf: state.appendingPathComponent("host"), encoding: .utf8))?.trimmingCharacters(in:.whitespacesAndNewlines) ?? "" }
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
         let app = NSMenu()
         app.addItem(withTitle:"Android 앱 설치 및 연결…", action:#selector(phone), keyEquivalent:"p")
+        app.addItem(withTitle:"다른 PC에서 연결…", action:#selector(otherComputer), keyEquivalent:"l")
         app.addItem(withTitle:"새로고침", action:#selector(refresh), keyEquivalent:"r")
         updateItem = app.addItem(withTitle:"업데이트 확인…", action:#selector(updateNow), keyEquivalent:"u")
-        app.addItem(withTitle:"이전 버전으로 돌아가기…",action:#selector(rollback),keyEquivalent:"")
+        if !bundled {
+            app.addItem(withTitle:"이전 버전으로 돌아가기…",action:#selector(rollback),keyEquivalent:"")
+        }
         app.addItem(.separator())
         app.addItem(withTitle:"DSH 한국어 종료", action:#selector(NSApplication.terminate(_:)), keyEquivalent:"q")
         let rootItem = NSMenuItem();menu.addItem(rootItem);rootItem.submenu = app
@@ -70,14 +82,17 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
         mainWindow.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true)
         start()
         let lastCheck = UserDefaults.standard.double(forKey:"lastReleaseCheck")
-        if Date().timeIntervalSince1970 - lastCheck > 86400 {
+        if !bundled && Date().timeIntervalSince1970 - lastCheck > 86400 {
             UserDefaults.standard.set(Date().timeIntervalSince1970,forKey:"lastReleaseCheck")
             runUpdate(["check"],silent:true)
         }
     }
     var updateBusy = false
     var updateItem: NSMenuItem!
-    @objc func updateNow() { runUpdate(["check"], silent:false) }
+    @objc func updateNow() {
+        if bundled { NSWorkspace.shared.open(downloads); return }
+        runUpdate(["check"], silent:false)
+    }
     @objc func rollback() {
         let box=NSAlert();box.messageText="이전 버전으로 돌아갈까요?"
         box.informativeText="다음 실행부터 이전 서버와 화면을 사용합니다. 진행 중인 작업과 대화 기록은 유지됩니다."
@@ -155,8 +170,10 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
         guard buffer.contains(10) else {return}
         defer {buffer.removeAll()}
         guard let str=String(data:buffer,encoding:.utf8), let url=URL(string:str.trimmingCharacters(in:.whitespacesAndNewlines)),
-              url.scheme=="https", url.port==18743, [tail,"127.0.0.1"].contains(url.host ?? "") else {return}
-        origin = URL(string:"https://"+url.host!+":18743/")
+              url.port==18743, url.user==nil, url.password==nil,
+              (url.scheme=="https" && [tail,"127.0.0.1"].contains(url.host ?? "")) ||
+              (url.scheme=="http" && url.host=="127.0.0.1") else {return}
+        origin = URL(string:url.scheme!+"://"+url.host!+":18743/")
         label.stringValue="세션을 불러오고 있습니다…"
         web.load(URLRequest(url:url))
     }
@@ -183,7 +200,7 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
     }
     func webView(_ view:WKWebView,decidePolicyFor action:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
         guard let url=action.request.url else {decisionHandler(.cancel);return}
-        if (url.host==origin?.host && url.scheme=="https" && url.port==18743) || url.scheme=="blob" || url.scheme=="about" {
+        if (origin != nil && url.host==origin?.host && url.scheme==origin?.scheme && url.port==18743) || url.scheme=="blob" || url.scheme=="about" {
             decisionHandler(.allow);return
         }
         if action.navigationType == .linkActivated && url.scheme=="https"{NSWorkspace.shared.open(url)}
@@ -206,7 +223,37 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
         if child?.isRunning != true {label.stringValue="다시 연결 중…";start()}
         else if let url=origin{web.load(URLRequest(url:url))}
     }
+    @objc func otherComputer(){
+        let box=NSAlert()
+        box.messageText="다른 PC에서 연결"
+        let direct = origin?.host == tail && !tail.isEmpty
+        var copy: String?
+        if direct, let address = origin?.absoluteString {
+            copy=address
+            box.informativeText="두 기기에서 Tailscale을 연결하세요. 다른 PC의 브라우저에서 아래 주소를 열고 페어링을 요청한 뒤 Mac 설정 → 원격 연결에서 코드를 확인하세요. 사설 인증서를 사용하는 경우 신뢰할 수 있는 경로로 공개 루트 인증서를 전달하고 확인하세요.\n\n"+address
+        } else if origin?.scheme=="http" {
+            copy="tailscale serve --https=8443 http://127.0.0.1:18743"
+            box.informativeText="Mac 터미널에서 아래 명령을 실행하고 표시되는 HTTPS 주소를 같은 Tailscale 네트워크의 PC에서 여세요. Mac 설정 → 원격 연결에서 페어링 코드를 확인하세요. 공유를 마치면 터미널에서 Control-C를 누르세요.\n\n"+copy!
+        } else {
+            box.informativeText="Mac 서버가 준비되었는지, Tailscale이 연결되어 있는지 확인하세요."
+        }
+        box.addButton(withTitle:"닫기")
+        if copy != nil { box.addButton(withTitle:direct ? "주소 복사" : "공유 명령 복사") }
+        if direct { box.addButton(withTitle:"공개 인증서 보기") }
+        box.beginSheetModal(for:mainWindow) { choice in
+            if choice == .alertSecondButtonReturn, let value=copy {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(value, forType:.string)
+            } else if choice == .alertThirdButtonReturn {
+                NSWorkspace.shared.activateFileViewerSelecting([self.state.appendingPathComponent("root.crt")])
+            }
+        }
+    }
     @objc func phone(){
+        if bundled && (tail.isEmpty || !FileManager.default.fileExists(atPath:state.appendingPathComponent("dsh-ko.apk").path)) {
+            NSWorkspace.shared.open(downloads)
+            return
+        }
         let a=NSAlert()
         a.messageText="Android 앱 설치 및 업데이트"
         if origin?.host != tail {

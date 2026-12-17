@@ -1740,6 +1740,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     slotInject: '',
     declaredBy: 'factory \'conversation.content\' (client-ui-conversation), so it exists while that definition is registered',
     occupants: [
+      'client-ui-workspace ReviewButton id \'workspace.review-setup\'',
       'client-ui-exec-host ExecHostOption',
       'experimental-client-ui-forge WorktreeToggle id \'forge-panel.worktree\'',
     ],
@@ -3024,6 +3025,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-schedule ScheduleCatalogAction id \'schedule-catalog\'',
       'client-ui-session-panel SessionPanelToggle id \'session-panel\'',
       'client-ui-workspace TrashSessionHeaderButton id \'workspace.trash-session\'',
+      'client-ui-workspace ReviewButton id \'workspace.review\'',
       'experimental-liveshare LiveshareShareAction id \'liveshare-share\'',
     ],
     replaceRisk: 'none',

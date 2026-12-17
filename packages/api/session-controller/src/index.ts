@@ -24,6 +24,7 @@ import { WebController } from './web/controller.ts'
 import { ApiSessionList } from './list.ts'
 import { SessionSkillCatalog } from './skill-catalog.ts'
 import { SessionMediaReferences } from './media-references.ts'
+import { ReviewController } from './review.ts'
 import { ArchivedSessionGate } from './archived-session-gate.ts'
 import type {
   SessionAttachmentRequest,
@@ -123,6 +124,7 @@ export class SessionController extends TypertRemoteService {
 
   protected async [Service.init](): Promise<void> {
     const ctx = this.ctx
+    if (process.env.DSH_REVIEW_BRIDGE) ctx.plugin(ReviewController)
     ctx.typert.resources.register('session', { resolve: resolveSessionResource })
     this.agents = new ApiSessionAgentController(ctx)
     this.agents.initialize()

@@ -1,3 +1,4 @@
+import { ReviewButton } from './session-actions/ReviewPanel.tsx'
 import { IconEditOutlineRegular, IconTrashOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, IconUnarchiveOutlineRegular, IconArchiveOutlineRegular, IconBranchOutlineRegular, IconCopyOutlineRegular, IconMailReadOutlineRegular, IconMailUnreadOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { SessionMenu } from './session-actions/SessionMenu.tsx'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
@@ -464,6 +465,21 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     name: 'conversation.session.header.utilities', id: 'workspace.trash-session', order: -4,
     locale: NS, inject: () => ({ trashSession }),
   }, TrashSessionHeaderButton))
+  ctx.inject(['remote.review'], (scope) => {
+    const exchange = async (id: SessionId, command: object, signal?: AbortSignal): Promise<string> => {
+      const result = await scope.remote.review.exchange(id, JSON.stringify(command), signal)
+      if (!result.ok) throw new Error(result.error.code)
+      return result.value
+    }
+    scope.slots.inject('conversation.hero.options', () => scope.slots.register({
+      name: 'conversation.hero.options', id: 'workspace.review-setup', order: -5,
+      locale: NS, inject: () => ({ exchange }),
+    }, ReviewButton))
+    scope.slots.inject('conversation.session.header.utilities', () => scope.slots.register({
+      name: 'conversation.session.header.utilities', id: 'workspace.review', order: -5,
+      locale: NS, inject: () => ({ exchange }),
+    }, ReviewButton))
+  })
   registerSessionMenus(ctx, {
     ...pinInjected(), ...archiveInjected(), ...renameInjected(), ...forkInjected(), ...sessionIdInjected(),
     markSession,
