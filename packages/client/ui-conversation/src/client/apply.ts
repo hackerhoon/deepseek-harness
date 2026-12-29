@@ -5,7 +5,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { SyncedConfig } from '@deepseek-ai/dsh-client-config/types'
 import type { ConversationConfig } from '../types.ts'
 import type { ISessions, SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
-import { IconPaperclipOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { sessionDirectory } from '@deepseek-ai/dsh-api-session-controller/client/directories'
+import { IconFolderCloseRegular, IconPaperclipOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { createSnapshotStore, type BoundActions } from '@deepseek-ai/dsh-client-store'
 import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -112,7 +113,21 @@ function hostPathBridge(): HostPathBridge | undefined {
   return (globalThis as { __DSH_HOST_PATHS__?: HostPathBridge }).__DSH_HOST_PATHS__
 }
 
+/** Complete directory mentions use closed quotes, unlike an unfinished @ search. */
+function pathReference(path: string, directory: boolean, fallback: string): ReferenceInsert | undefined {
+  const target = directory && !path.endsWith('/') ? `${path}/` : path
+  const mention = formatFileMention({ path: target, kind: 'file' }, false)
+  if (mention === undefined) return undefined
+  const name = workspaceTitleOf(path) || fallback
+  return {
+    source: 'reference', ref: mention, clipboardText: mention,
+    label: directory && !name.endsWith('/') ? `${name}/` : name,
+    appearance: directory ? 'folder' : 'file',
+  }
+}
+
 interface WorkspaceNavigation {
+  listDirectory: NonNullable<ComposerBarInjected['folderPicker']>['listDirectory']
   openSession(sessionId: SessionId): void
   openWorkspace(
     workspaceId: Parameters<ConversationShellInjected['openWorkspace']>[0],
@@ -302,6 +317,14 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
   const inputHub = new InputHub(ctx, t)
   const composerBlocks = new ComposerBlockRegistry()
 
+  const folderPickers = new WeakMap<SessionBinding, () => void>()
+  const folderAction = (id: SessionId) => {
+    const binding = sessions.binding(id)
+    if (binding === undefined || binding.session.getSnapshot().subagent !== null
+      || !inputHub.canPickFiles(id) || slots.entries('conversation.input.directoryFlow').length === 0) return undefined
+    return folderPickers.get(binding)
+  }
+
   ctx.inject(['commandUi'], (scope) => {
     const commands = scope.get('commandUi') as FileCommandRegistry
     scope.effect(() => commands.register({
@@ -311,6 +334,13 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
       available: session => inputHub.canPickFiles(session.sessionId),
       ui: { kind: 'action', run: (session) => { inputHub.pickFiles(session.sessionId) } },
     }), 'ui-conversation: File action')
+    scope.effect(() => commands.register({
+      name: 'folder',
+      label: () => t('input.folder'),
+      icon: IconFolderCloseRegular,
+      available: session => folderAction(session.sessionId) !== undefined,
+      ui: { kind: 'action', run: (session) => { folderAction(session.sessionId)?.() } },
+    }), 'ui-conversation: Folder action')
   })
 
   // Conversation assembly and input share the Session binding lifecycle. The
@@ -514,9 +544,29 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
       const shell = inputHub.shell(sessionId)
       const inputTriggers = inputHub.inputTriggers(sessionId)
       const bridge = hostPathBridge()
+      const binding = sessions.binding(sessionId)
       return {
         registerFileIntake: fileIntake,
         keyboard: shell,
+        folderPicker: {
+          bind: (open) => {
+            if (binding === undefined) return () => {}
+            folderPickers.set(binding, open)
+            return () => {
+              if (folderPickers.get(binding) === open) folderPickers.delete(binding)
+            }
+          },
+          listDirectory: (path, signal) =>
+            workspaceNavigation.listDirectory(path ?? sessionDirectory(sessions, sessionId), signal),
+          add: (path) => {
+            if (binding === undefined || sessions.binding(sessionId) !== binding) return t('file.sessionUnavailable')
+            if (folderAction(sessionId) === undefined) return t('attachment.dropBlocked')
+            if (!path) return t('attachment.pathUnavailable')
+            const reference = pathReference(path, true, path)
+            if (reference === undefined) return t('attachment.pathUnsupported')
+            return shell.addReferences([reference]) ? null : t('attachment.dropBlocked')
+          },
+        },
         addFiles: (files, directories = new Set()) => {
           if (sessions.binding(sessionId) === undefined) return t('file.sessionUnavailable')
           const { phase } = shell.snapshot
@@ -535,14 +585,9 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
               continue
             }
             // The dropped path stays absolute, so the sent text names the same file after the Session's directory moves.
-            // A completed directory chip needs closed quotes; the directory grammar keeps them open for drill.
-            const mention = formatFileMention({ path: directory ? `${path}/` : path, kind: 'file' }, false)
-            if (mention === undefined) return t('attachment.pathUnsupported')
-            const label = workspaceTitleOf(path) || file.name
-            references.push({
-              source: 'reference', ref: mention, label: directory ? `${label}/` : label,
-              appearance: directory ? 'folder' : 'file', clipboardText: mention,
-            })
+            const reference = pathReference(path, directory, file.name)
+            if (reference === undefined) return t('attachment.pathUnsupported')
+            references.push(reference)
           }
           try {
             // The Host stages uploads for ordinary Sessions only; a subagent continuation's images travel inline.

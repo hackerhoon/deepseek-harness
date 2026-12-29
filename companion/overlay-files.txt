@@ -1,5 +1,6 @@
 apps/web/index.html
 companion/korea.patch.yml
+companion/tests/folder-picker.test.mjs
 docs/subsystems/persistence.md
 docs/subsystems/persistence.zh.md
 docs/subsystems/workspace.md
@@ -27,6 +28,16 @@ packages/client/remote-connection/src/anonymous/element.ts
 packages/client/remote-connection/src/anonymous/locales.ts
 packages/client/remote-connection/src/login-locales.ts
 packages/client/remote-connection/src/login-page.ts
+packages/client/ui-commands/src/client/presentation.ts
+packages/client/ui-conversation/README.i18n.yaml
+packages/client/ui-conversation/README.md
+packages/client/ui-conversation/README.zh.md
+packages/client/ui-conversation/src/client/apply.ts
+packages/client/ui-conversation/src/client/contract/slots.ts
+packages/client/ui-conversation/src/client/locales.ts
+packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+packages/client/ui-conversation/tests/apply-inject.client.spec.tsx
+packages/client/ui-directory-picker-browse/src/client/flow.ts
 packages/client/ui-settings-general/src/client/CurrentVersionRow.module.css
 packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx
 packages/client/ui-settings-general/tests/components.client.spec.tsx
@@ -57,6 +68,9 @@ packages/experimental/liveshare/src/endpoint-classification.ts
 packages/extensions/cordis-client-runner/src/client/api-catalog.ts
 packages/extensions/cordis-client-runner/src/client/slot-catalog.ts
 packages/extensions/cordis-host-runner/src/api-catalog.ts
+packages/host/directory-picker-auto/src/client/index.ts
+packages/host/directory-picker-auto/src/client/outlet.tsx
+packages/host/directory-picker-auto/tests/client-selection.client.spec.tsx
 packages/mcp/mcp-client/README.i18n.yaml
 packages/mcp/mcp-client/README.md
 packages/mcp/mcp-client/README.zh.md

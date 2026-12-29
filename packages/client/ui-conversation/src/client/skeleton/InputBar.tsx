@@ -47,7 +47,7 @@ export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
 
 export const InputBar = memo(function InputBar({
   useSession, useInput, inputActions, keyboard, addFiles, removeAttachment, resolveDraftAttachments,
-  retryFileUpload, registerFileIntake,
+  retryFileUpload, registerFileIntake, folderPicker,
   toggleCommandMenu, stop, retry, t,
   renderSlot, renderSlotChain, useBusyEnter, useFileUploads, useNotices, useLexicon, useMenuLauncher, useStopShortcut,
   useAccess, useMobile, useDocumentPortal,
@@ -280,6 +280,14 @@ export const InputBar = memo(function InputBar({
 
   const canAcceptDrop = !uploadDenied && (subagent === null || continuable) && !locked && !machineBusy && addFiles !== undefined
 
+  const [folderOwner, setFolderOwner] = useState<typeof keyboard>()
+  // A composer may be reused for another Session while an OS chooser is still open.
+  if (folderOwner !== undefined && folderOwner !== keyboard) setFolderOwner(undefined)
+  useLayoutEffect(() => {
+    if (keyboard === undefined || folderPicker === undefined) return
+    return folderPicker.bind(() => { setFolderOwner(keyboard) })
+  }, [keyboard, folderPicker])
+
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const onPickFiles = (e: ChangeEvent<HTMLInputElement>): void => {
     const picked = e.target.files === null ? [] : [...e.target.files]
@@ -470,6 +478,19 @@ export const InputBar = memo(function InputBar({
         {sessionId !== undefined && (
           <div className={css.overlayAnchor} data-composer-overlay>{renderSlot('conversation.input.overlay', {})}</div>
         )}
+        {folderOwner !== undefined && folderOwner === keyboard && folderPicker !== undefined
+          && renderSlot('conversation.input.directoryFlow', {
+            title: t('input.folder'), confirmLabel: t('input.add'),
+            listDirectory: folderPicker.listDirectory,
+            onPicked: (path) => {
+              setFolderOwner(undefined)
+              const error = folderPicker.add(path)
+              if (error !== null) showToast(error)
+              else if (editor !== null) focusDraftEditor(editor, revealSelection)
+            },
+            onCancel: () => { setFolderOwner(undefined) },
+            onError: (message) => { setFolderOwner(undefined); showToast(message) },
+          })}
         {accessory !== undefined && <div className={css.accessory}>{accessory}</div>}
         {renderSlot('conversation.input.attachments', {
           attachments,

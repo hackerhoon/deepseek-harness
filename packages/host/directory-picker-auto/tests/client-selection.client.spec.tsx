@@ -91,6 +91,31 @@ describe('adaptive directory picker client half', () => {
     }
   })
 
+  it.each(['native', 'browse'])('routes the composer to the %s picker without creating a workspace', async (kind) => {
+    const { runtime, pickDirectory, createDirectory } = await bench({ kind })
+    await runtime.declare({ 'conversation.input.directoryFlow': { kind: 'single', scope: 'root' } })
+    const onPicked = vi.fn()
+    const listDirectory = vi.fn(async () => homeListing)
+    runtime.renderSlot('conversation.input.directoryFlow', {
+      title: '폴더 추가', confirmLabel: '추가', listDirectory, onPicked, onCancel: vi.fn(), onError: vi.fn(),
+    })
+    await runtime.flush()
+    if (kind === 'native') {
+      expect(pickDirectory).toHaveBeenCalledOnce()
+      expect(onPicked).toHaveBeenCalledWith('/tmp/picked')
+      expect(listDirectory).not.toHaveBeenCalled()
+    } else {
+      expect(screen.getByRole('heading', { name: '폴더 추가' })).toBeTruthy()
+      expect(listDirectory).toHaveBeenCalled()
+      screen.getByRole('button', { name: '추가' }).click()
+      await runtime.flush()
+      expect(onPicked).toHaveBeenCalledWith(HOME)
+      expect(pickDirectory).not.toHaveBeenCalled()
+    }
+    expect(createDirectory).not.toHaveBeenCalled()
+    expect(onPicked).toHaveBeenCalledOnce()
+  })
+
   it('maps a native advertisement to the renderless chooser driver and reports the picked path to the owner', async () => {
     const { runtime, pickDirectory, listDirectory } = await bench({ kind: 'native' })
     await declareHoles(runtime)

@@ -1,6 +1,7 @@
 /** Target-neutral Conversation slot declarations and composed component props. */
 import type { ReactNode, RefObject } from 'react'
 import type { FileAttachmentRef, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
+import type { DirectoryListing } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { FileUploadReceiptId } from '@deepseek-ai/dsh-client-file-upload/client'
 import type { FileDragActions, ImageLightboxLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -345,6 +346,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      * the document body because the docked composer contains them.
      */
     'conversation.input.overlay': { kind: 'list'; scope: 'session' }
+    /** Mounted only for a pending folder reference. This picker never switches workspaces. */
+    'conversation.input.directoryFlow': {
+      kind: 'single'
+      scope: 'root'
+      owner: {
+        title: string
+        confirmLabel: string
+        listDirectory(path?: string, signal?: AbortSignal): Promise<DirectoryListing>
+        onPicked(path: string): void
+        onCancel(): void
+        onError(message: string): void
+      }
+    }
     /**
      * Ambient entries below the composer card; fixed overlays must portal to the document body
      * because the docked composer contains them.
@@ -666,6 +680,12 @@ export interface ComposerBarInjected {
   /** Document paste routing across mounted composers. */
   registerFileIntake: ComposerFileIntake
   keyboard: ComposerKeyboard | undefined
+  /** Session-bound folder action, from the Add menu to a single editable reference. */
+  folderPicker?: {
+    bind(open: () => void): () => void
+    listDirectory(path?: string, signal?: AbortSignal): Promise<DirectoryListing>
+    add(path: string): string | null
+  }
   /**
    * Register one picked batch; resolves to the rejection copy or null. Where
    * the browser shell reports host paths (the Desktop application), files
@@ -729,6 +749,7 @@ const baseComposerChildren = {
 /** Child slots owned by the built-in input bar. */
 export const inputBarChildren = {
   ...baseComposerChildren,
+  'conversation.input.directoryFlow': { kind: 'single', scope: 'root' },
   'conversation.input.placeholder': { kind: 'chain', scope: 'session', inline: true },
 } as const satisfies ChildrenDecl
 
