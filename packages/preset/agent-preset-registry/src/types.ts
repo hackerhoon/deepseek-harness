@@ -69,7 +69,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'agent-preset/not-found': { readonly agentPreset: string; readonly available: readonly string[] }
     /** The id is unusable, already taken, or its composition cannot be installed. */
     'agent-preset/invalid': { readonly agentPreset: string; readonly reason: string }
-    /** A turn has started under the session's recorded preset, or one is running, so its composition is fixed. */
+    /** A running turn or maintenance operation owns this Agent. */
     'agent-preset/locked': { readonly sessionId: SessionId; readonly agentPreset: string }
   }
 }
@@ -78,7 +78,7 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
   interface SessionProjectionMap {
     /** Preset the Session's log records, or null when it records none. */
     agentPreset: string | null
-    /** Whether the Session's preset can still change: no turn has started under the recorded one. */
+    /** Whether the Session log has no open turn. */
     agentPresetSelectable: boolean
   }
 }

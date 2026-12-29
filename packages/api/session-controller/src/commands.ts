@@ -165,7 +165,7 @@ export class SessionCommandController {
   }
 
   /**
-   * Validate and record one Session model selection; save the default in the background.
+   * Validate and record one Session model selection, saving the default unless sessionOnly is set.
    * @param request - Session identity and requested model selection.
    * @returns the normalized selection recorded for the Session, without waiting for default persistence.
    */
@@ -183,6 +183,7 @@ export class SessionCommandController {
         }
         await this.ctx.llm.resolveCallConfig(selected)
         agent.model.select(selected)
+        if (request.sessionOnly === true) return { selected: { ...selected } }
         void this.ctx.agentDefaultModel.saveSelection(selected).catch((error: unknown) => {
           this.ctx.logger.warn(
             `session-controller: model selection changed for the Session but the default was not saved: ${String(error)}`,
@@ -345,6 +346,14 @@ export class SessionCommandController {
   async prompt(request: SessionPromptRequest, source: MessageSource): Promise<SessionPromptValue> {
     const agent = await this.resolveAgent(request.sessionId)
     if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
+    // A second device can still hold an older composer snapshot. Never admit
+    // its plain text to the agent while this Session is in text preview mode.
+    const checkMode = () => {
+      if (this.ctx.sessionProjections.getProjections(agent.session, ['draftRecovery']).values.draftRecovery === true) {
+        throw new RemoteError('session/agent-busy', '이 대화는 자동 복구 모드입니다. 설정을 확인하고 다시 보내세요.', { reason: 'DRAFT_RECOVERY_ACTIVE' })
+      }
+    }
+    checkMode()
     if (request.content.length === 0) {
       try {
         return await agent.runMaintenance(() => {
@@ -386,6 +395,7 @@ export class SessionCommandController {
         }
         const content = await this.ctx.attachments.admitPromptContent(admission.content)
         if (this.hasPromptRequest(agent.session, request.requestId)) return { accepted: true }
+        checkMode()
         const message: UserMessage = createUserMessage({ content, source })
         if (this.ctx.agents.get(agent.id) !== agent) {
           throw new RemoteError(

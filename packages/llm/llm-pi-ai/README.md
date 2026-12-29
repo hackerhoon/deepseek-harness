@@ -25,6 +25,8 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
+For main-session tool requests to the local oMLX route at `http://127.0.0.1:8000/v1`, the adapter preserves structured stream errors as `OMLX_INVALID_TOOL_CALL`, `OMLX_INCOMPLETE_TOOL_CALL` or `OMLX_PARTIAL_TOOL_CALL`. Partial or ambiguous delivery prevents automatic recovery. The adapter itself never replays tools.
+
 Mount this plugin when a composition routes model requests through pi-ai's provider catalogs or through gateways that pi-ai's installed catalog does not describe. The `providers` dictionary configures the routes of the row itself: each key is the provider route name a request selects with `GenerateOptions.provider`. A composition layer that adds a route without restating that dictionary writes a [provider row](#add-a-route-from-another-composition-layer) instead.
 
 The adapter accepts the LLM service's [request-only user inputs](../llm/README.md#use-this-package) alongside durable history. User identity and attribution do not enter pi-ai content; assistant replay metadata and tool-call correlation remain attached to durable messages.

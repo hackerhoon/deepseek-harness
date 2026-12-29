@@ -177,6 +177,9 @@ export function ModelSelect(
   }, [reasoning, hidesOff, t])
   const { pending } = state
   const busy = pending !== null
+  useEffect(() => {
+    if (locked) setOpen(false)
+  }, [locked])
 
   const reload = (): void => {
     lastActionRef.current = 'load'
@@ -536,6 +539,7 @@ export function ModelSelect(
         }}
       >
         <IconDataOutlineRegular className={css.triggerIcon} size={16} />
+        <span className={css.shortLabel} aria-hidden data-short-label={t('menu.model')} />
         <span className={css.triggerLabel}>
           {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
         </span>
@@ -548,7 +552,7 @@ export function ModelSelect(
       {/* Portaled to the application document's body so the sidebar and
           column overflow clips cannot crop the card; synthetic events still
           bubble through this React subtree, keeping onKeyDown/onBlur live. */}
-      {open && <Portal>
+      {open && !locked && <Portal>
         <MenuSurface
           ref={menuRef}
           data-model-menu=""

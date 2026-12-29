@@ -53,7 +53,7 @@ describe('Session-list metadata', () => {
     const latest = prompt(session)
     expect(read(session)).toEqual({ blank: false, lastPromptAt: latest.time })
     expect(ctx.sessionProjections.getProjections(session).values.sessionListMetadata).toEqual(read(session))
-    expect(checkpointRowsOf(ctx, session).sessionListMetadata?.ver).toBe(1)
+    expect(checkpointRowsOf(ctx, session).sessionListMetadata?.ver).toBe(2)
   })
 
   it('releases the projection registration when the query service is disposed', async () => {

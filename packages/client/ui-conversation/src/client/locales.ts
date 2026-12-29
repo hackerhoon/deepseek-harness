@@ -9,6 +9,16 @@ const PLAN_NEXT_ACTION_EN = 'describe your task to generate plan'
 
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
+  'recovery.limit': '重试',
+  'recovery.count': '{count} 次',
+  'recovery.label': '自动恢复',
+  'recovery.mode': '恢复模式',
+  'recovery.preview': '文本草稿',
+  'recovery.work': '常规任务',
+  'recovery.workHint': '保留现有权限，仅重试执行前的工具 JSON 错误',
+  'recovery.hint': '仅用本条消息生成文本草稿',
+  'recovery.error': '请检查自动恢复设置后重试',
+  'recovery.textOnly': '请只发送文本，或关闭自动恢复。',
   'quote.remove': '移除引用',
   'shortcut.newline': '换行',
   'shortcut.complementary': '使用互补的 Queue／Steer 方式',
@@ -436,6 +446,16 @@ export type ConversationKey = keyof typeof zh
 
 /** English dictionary, checked complete against the zh key set. */
 export const en = {
+  'recovery.limit': 'Retries',
+  'recovery.count': '{count}×',
+  'recovery.label': 'Auto recovery',
+  'recovery.mode': 'Recovery mode',
+  'recovery.preview': 'Draft only',
+  'recovery.work': 'General work',
+  'recovery.workHint': 'Keep current permissions and retry tool JSON errors only before execution',
+  'recovery.hint': 'Text drafts from this message only',
+  'recovery.error': 'Check auto recovery and try again',
+  'recovery.textOnly': 'Send text only or turn off auto recovery.',
   'quote.remove': 'Remove quote',
   'shortcut.newline': 'New line',
   'shortcut.complementary': 'Use the complementary Queue / Steer action',
@@ -862,6 +882,16 @@ export const en = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  'recovery.limit': '再試行',
+  'recovery.count': '{count} 回',
+  'recovery.label': '自動復旧',
+  'recovery.mode': '復旧モード',
+  'recovery.preview': '下書きのみ',
+  'recovery.work': '通常作業',
+  'recovery.workHint': '現在の権限を保ち、実行前のツール JSON エラーだけを再試行',
+  'recovery.hint': 'この入力だけでテキストの下書きを作成',
+  'recovery.error': '自動復旧の設定を確認して再試行してください',
+  'recovery.textOnly': 'テキストのみ送信するか、自動復旧をオフにしてください。',
   'quote.remove': '引用を削除',
   'shortcut.newline': '改行',
   'shortcut.complementary': '補助のキュー / 実行中の指示変更を使用',
@@ -1286,6 +1316,16 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  'recovery.limit': 'Reintentos',
+  'recovery.count': '{count}',
+  'recovery.label': 'Recuperación automática',
+  'recovery.mode': 'Modo de recuperación',
+  'recovery.preview': 'Solo borrador',
+  'recovery.work': 'Trabajo general',
+  'recovery.workHint': 'Conserva los permisos y reintenta errores JSON antes de ejecutar la herramienta',
+  'recovery.hint': 'Borradores de texto solo con este mensaje',
+  'recovery.error': 'Revisa la recuperación automática e inténtalo de nuevo',
+  'recovery.textOnly': 'Envía solo texto o desactiva la recuperación automática.',
   'quote.remove': 'Eliminar cotización',
   'shortcut.newline': 'Nueva linea',
   'shortcut.complementary': 'Usar la acción alternativa de poner en cola o redirigir',
@@ -1712,6 +1752,16 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  'recovery.limit': 'Essais supplémentaires',
+  'recovery.count': '{count}',
+  'recovery.label': 'Récupération auto',
+  'recovery.mode': 'Mode de récupération',
+  'recovery.preview': 'Brouillon seul',
+  'recovery.work': 'Travail courant',
+  'recovery.workHint': 'Garde les autorisations et réessaie en cas d’erreur JSON avant exécution',
+  'recovery.hint': 'Brouillons texte basés sur ce seul message',
+  'recovery.error': 'Vérifiez la récupération automatique et réessayez',
+  'recovery.textOnly': 'Envoyez uniquement du texte ou désactivez la récupération automatique.',
   'quote.remove': 'Supprimer le devis',
   'shortcut.newline': 'Nouvelle ligne',
   'shortcut.complementary': 'Utiliser l’action alternative de mise en attente ou de guidage',
@@ -2138,6 +2188,16 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  'recovery.limit': 'Wiederholungen',
+  'recovery.count': '{count}',
+  'recovery.label': 'Automatische Wiederherstellung',
+  'recovery.mode': 'Wiederherstellungsmodus',
+  'recovery.preview': 'Nur Entwurf',
+  'recovery.work': 'Normale Arbeit',
+  'recovery.workHint': 'Bestehende Rechte behalten und nur JSON-Fehler vor der Ausführung erneut versuchen',
+  'recovery.hint': 'Textentwürfe nur aus dieser Nachricht',
+  'recovery.error': 'Automatische Wiederherstellung prüfen und erneut versuchen',
+  'recovery.textOnly': 'Nur Text senden oder die automatische Wiederherstellung deaktivieren.',
   'quote.remove': 'Zitat entfernen',
   'shortcut.newline': 'Neue Zeile',
   'shortcut.complementary': 'Die alternative Aktion zum Vormerken oder Lenken verwenden',
@@ -2152,7 +2212,7 @@ export const de = {
   'placeholder.hero': 'Beschreiben Sie, was Sie erstellen möchten: /-Befehle, @-Dateien oder Sitzungen',
   'placeholder.workspace': 'Wählen Sie einen Arbeitsbereich zum Starten aus',
   'placeholder.steerQueue': 'Cmd/Strg+Enter steuert alle Nachrichten in der Warteschlange',
-  'input.add': 'Hinzufügen',
+  'input.add': 'Neu',
   'input.commands': 'Fügen Sie Dateien hinzu oder führen Sie Befehle aus',
   'input.file': 'Datei',
   'input.folder': 'Ordner hinzufügen',
@@ -2564,6 +2624,16 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  'recovery.limit': 'Повторы',
+  'recovery.count': '{count}',
+  'recovery.label': 'Автовосстановление',
+  'recovery.mode': 'Режим восстановления',
+  'recovery.preview': 'Черновик',
+  'recovery.work': 'Обычная работа',
+  'recovery.workHint': 'Сохраняет права и повторяет запрос при ошибках JSON до запуска инструмента',
+  'recovery.hint': 'Текстовый черновик только из этого сообщения',
+  'recovery.error': 'Проверьте автовосстановление и повторите попытку',
+  'recovery.textOnly': 'Отправьте только текст или отключите автовосстановление.',
   'quote.remove': 'Удалить цитату',
   'shortcut.newline': 'Новая линия',
   'shortcut.complementary': 'Использовать альтернативное действие: поставить в очередь или направить',
@@ -2578,7 +2648,7 @@ export const ru = {
   'placeholder.hero': 'Опишите, что вы хотите построить: /команды, @файлы или сеансы.',
   'placeholder.workspace': 'Выберите рабочее пространство для начала',
   'placeholder.steerQueue': 'Cmd/Ctrl+Enter управляет всеми сообщениями в очереди.',
-  'input.add': 'Добавить',
+  'input.add': 'Ещё',
   'input.commands': 'Добавляйте файлы или запускайте команды',
   'input.file': 'Файл',
   'input.folder': 'Добавить папку',
@@ -2990,6 +3060,16 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  'recovery.limit': 'Novas tentativas',
+  'recovery.count': '{count}',
+  'recovery.label': 'Recuperação automática',
+  'recovery.mode': 'Modo de recuperação',
+  'recovery.preview': 'Só rascunho',
+  'recovery.work': 'Trabalho geral',
+  'recovery.workHint': 'Mantém as permissões e repete erros de JSON antes da execução da ferramenta',
+  'recovery.hint': 'Rascunhos de texto apenas com esta mensagem',
+  'recovery.error': 'Verifique a recuperação automática e tente novamente',
+  'recovery.textOnly': 'Envie apenas texto ou desative a recuperação automática.',
   'quote.remove': 'Remover cotação',
   'shortcut.newline': 'Nova linha',
   'shortcut.complementary': 'Usar a ação alternativa de enfileirar ou orientar',

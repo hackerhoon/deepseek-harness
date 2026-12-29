@@ -20,9 +20,9 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: min(100%, 240px);
-  min-height: 28px;
-  padding: 0 8px;
+  max-width: var(--dsh-session-chip-width, min(100%, 240px));
+  min-height: 32px;
+  padding: var(--dsh-session-padding, 0 6px);
   border: none;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
@@ -50,11 +50,13 @@
 }
 
 .seatIcon {
+  display: var(--dsh-session-value, inline);
   flex: none;
   color: var(--dsw-alias-label-primary);
 }
 
 .seatLabel {
+  display: var(--dsh-session-value, inline);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -117,6 +119,7 @@
 }
 
 .chevron {
+  display: var(--dsh-session-chevron, inline);
   flex: none;
   color: var(--dsw-alias-label-caption);
 }

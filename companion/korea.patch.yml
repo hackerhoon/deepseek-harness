@@ -1,9 +1,23 @@
 # Optional web profile overlay for the user's local Mac.
+# Use the first human message as the title without a second model request.
+- id: session-title-llm
+  disabled: true
+- id: session-title
+  config:
+    fallbackMaxWords: 7
+    fallbackMaxBytes: 72
+    maxTitleBytes: 80
 - id: agent-default-model
   config:
     provider: omlx
     model: !!js process.env.DSH_OMLX_MODEL || 'local-model'
 - insert:
+    - id: korea-draft
+      name: ./draft.mjs
+      config:
+        retries: 2
+        deadlineMs: 180000
+        maxTokens: 4096
     - id: korea-omlx
       name: '@deepseek-ai/dsh-llm-pi-ai/provider'
       config:
@@ -12,15 +26,10 @@
         apiKeyEnv: DSH_OMLX_API_KEY
         api: openai-completions
         baseURL: http://127.0.0.1:8000/v1
-        models:
-          - id: !!js process.env.DSH_OMLX_MODEL || 'local-model'
-            name: !!js process.env.DSH_OMLX_LABEL || 'oMLX'
-            contextWindow: 262144
-            reasoningEfforts:
-              off:
-              low: low
-              medium: medium
-              high: high
+        models: !!js >-
+          process.env.DSH_CHAT_MODELS ? JSON.parse(process.env.DSH_CHAT_MODELS) :
+          [{ id: process.env.DSH_OMLX_MODEL || 'local-model', name: process.env.DSH_OMLX_LABEL || 'oMLX',
+          contextWindow: 262144, reasoningEfforts: { off: null, low: 'low', medium: 'medium', high: 'high' } }]
     - id: korea-google
       disabled: !!js "!process.env.DSH_GOOGLE_DIR"
       name: '@deepseek-ai/dsh-mcp-client'

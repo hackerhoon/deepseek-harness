@@ -17,7 +17,7 @@ cp -R packages/computer-use/cua-animations/native/{Package.swift,macos,tests} "$
 mkdir -p "$RT/companion/mac" "$RT/companion/review"
 cp companion/mac/*.mjs "$RT/companion/mac/"
 cp companion/review/bridge.py "$RT/companion/review/"
-cp companion/korea.patch.yml "$RT/companion/"
+cp companion/korea.patch.yml companion/draft.mjs companion/tool-recovery.mjs "$RT/companion/"
 cp LICENSE THIRD_PARTY_NOTICES.md "$RT/"
 curl -fsSL "https://raw.githubusercontent.com/nodejs/node/$(node -v)/LICENSE" -o "$RT/NODE-LICENSE"
 touch "$RT/BUNDLED"

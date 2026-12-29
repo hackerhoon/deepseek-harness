@@ -40,6 +40,7 @@ export const en = {
 
 /** Simplified Chinese dictionary for the current-session popup gate. */
 export const accessZh = {
+  'accessShort': '权限',
   'mode': '访问模式，当前：{name}',
   'close': '关闭',
   'preset.readOnly': '仅可查看',
@@ -64,6 +65,7 @@ export type PermissionAccessKey = keyof typeof accessZh
 
 /** English dictionary for the current-session popup gate. */
 export const accessEn = {
+  'accessShort': 'Permission',
   'mode': 'Access mode, current: {name}',
   'close': 'Close',
   'preset.readOnly': 'Read Only',
@@ -181,6 +183,7 @@ export const pt = {
 
 /** Japanese copy, checked against the English keys. */
 export const accessJa = {
+  'accessShort': '権限',
   'mode': 'アクセスモード、現在: {name}',
   'close': '閉じる',
   'preset.readOnly': '読み取り専用',
@@ -202,6 +205,7 @@ export const accessJa = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const accessEs = {
+  'accessShort': 'Acceso',
   'mode': 'Modo de acceso, actual: {name}',
   'close': 'Cerrar',
   'preset.readOnly': 'Sólo lectura',
@@ -223,6 +227,7 @@ export const accessEs = {
 
 /** French dictionary, checked against the English keys. */
 export const accessFr = {
+  'accessShort': 'Accès',
   'mode': "Mode d'accès, actuel : {name}",
   'close': 'Fermer',
   'preset.readOnly': 'Lecture seule',
@@ -244,6 +249,7 @@ export const accessFr = {
 
 /** German dictionary, checked against the English keys. */
 export const accessDe = {
+  'accessShort': 'Zugriff',
   'mode': 'Zugriffsmodus, aktuell: {name}',
   'close': 'Schließen',
   'preset.readOnly': 'Nur lesen',
@@ -265,6 +271,7 @@ export const accessDe = {
 
 /** Russian dictionary, checked against the English keys. */
 export const accessRu = {
+  'accessShort': 'Доступ',
   'mode': 'Режим доступа, текущий: {name}',
   'close': 'Закрыть',
   'preset.readOnly': 'Только чтение',
@@ -286,6 +293,7 @@ export const accessRu = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const accessPt = {
+  'accessShort': 'Acesso',
   'mode': 'Modo de acesso, atual: {name}',
   'close': 'Fechar',
   'preset.readOnly': 'Somente leitura',

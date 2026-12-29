@@ -63,6 +63,16 @@ def stage(src):
 
 
 stage(root / "apps/cli")
+# The recovery overlay lives outside the CLI dependency tree. Preserve its
+# workspace-relative session-store import and its own Zod version in the bundle.
+for package, link in (
+    (root / "packages/core/session-store", target / "packages/core/session-store"),
+    ((root / "node_modules/zod").resolve(), target / "companion/node_modules/zod"),
+):
+    bundled = stage(package)
+    link.parent.mkdir(exist_ok=True, parents=True)
+    link.symlink_to(os.path.relpath(bundled, link.parent), target_is_directory=True)
+
 # Native loaders resolve optional binaries from the enclosing dependency tree.
 for src, dst in paths.items():
     name = json.loads((src / "package.json").read_text())["name"]

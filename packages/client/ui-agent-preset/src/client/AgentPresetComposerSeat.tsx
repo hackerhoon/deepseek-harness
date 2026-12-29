@@ -1,20 +1,4 @@
-/**
- * The agent-preset chip in the composer tool row of a started Session.
- *
- * A Session normally fixes its preset before its first turn, on the
- * new-session screen ({@link AgentPresetSeat}). A Session whose turns were
- * written without a preset, such as an imported conversation, opens with
- * turns and no recorded preset. This chip offers the choice there until a
- * turn starts under the recorded preset; the session header names the preset
- * afterwards ({@link AgentPresetLabel}).
- *
- * Nothing else on the screen says that such a Session can change its preset,
- * so a notice above the chip says it (`ComposerPresetNotice`). The
- * notice shows in every such Session until the user closes it or picks a
- * preset from this chip; from then on it stays away in this browser. A click
- * on the notice, or typing in the editor it covers, hides it in that Session
- * only, until the page reloads.
- */
+/** Offer the current Session’s mode between turns. Imported sessions without a recorded preset also get an introductory notice. */
 
 import { useCallback, useEffect } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -52,7 +36,7 @@ export type AgentPresetComposerSeatProps =
  * Render the composer agent-preset chip.
  * @param props - composed slot props.
  * @returns the chip, its notice until dismissed, and any pending selection refusal, or null for a Session whose log
- * has no started turn, a Session whose preset is fixed, or a view other than the main one.
+ * has no started turn, a Session with a running turn, or a view other than the main one.
  */
 export function AgentPresetComposerSeat({
   sessionId, useSessions, useSessionRetainInfo, load, select, dismissRefusal, dismissComposerNotice, yieldComposerNotice,
@@ -64,6 +48,7 @@ export function AgentPresetComposerSeat({
   const state = useAgentPresetSeat(snapshot => snapshot)
   // The chip controller follows the main view's Session, as the new-session chip does.
   const main = useSessionRetainInfo(info => (info?.retainedBy.mainView ?? 0) > 0)
+  const unrecorded = useSessions(sessions => sessions.byId[sessionId]?.projectionValues?.agentPreset == null)
   const offered = useSessions((sessions) => {
     const values = sessions.byId[sessionId]?.projectionValues
     // `sessionListMetadata.blank`, not the summary's `blank`: it changes with `agentPresetSelectable`, in the frame
@@ -100,7 +85,7 @@ export function AgentPresetComposerSeat({
       side="top"
       classes={{ trigger: css.seat, icon: css.seatIcon, label: css.seatLabel, chevron: css.chevron }}
       label={name}
-      notice={noticeDismissed || !namesOfferedPresets || noticeYielded
+      notice={!unrecorded || noticeDismissed || !namesOfferedPresets || noticeYielded
         ? undefined
         : {
           title: t('composerNoticeTitle'),

@@ -55,37 +55,18 @@ function turn(type: 'turn/start' | 'turn/end', seq: SessionSeq): SessionEvent {
 describe('agent preset selectable projection', () => {
   const definition = agentPresetSelectableProjectionDefinition
   type State = Parameters<typeof definition.apply>[0]
-  const fold = (agentPreset: string | undefined, events: SessionEvent[]): State =>
-    events.reduce<State>((state, event) => definition.apply(state, event), definition.init(header(agentPreset)))
+  const fold = (events: SessionEvent[]): State =>
+    events.reduce<State>((state, event) => definition.apply(state, event), definition.init())
 
-  it('fixes a header-recorded preset at the first turn', () => {
-    expect(definition.wire.view(fold('standard', []))).toBe(true)
-    expect(definition.wire.view(fold('standard', [turn('turn/start', SessionSeq(0))]))).toBe(false)
-  })
-
-  it('keeps a Session that records no preset selectable across its turns', () => {
-    const state = fold(undefined, [turn('turn/start', SessionSeq(0)), turn('turn/end', SessionSeq(1))])
-
-    expect(state).toBe('unrecorded')
-    expect(definition.wire.view(state)).toBe(true)
-  })
-
-  it('stays selectable after a selection until a turn starts, and never reopens', () => {
-    const recorded = fold(undefined, [
-      turn('turn/start', SessionSeq(0)), turn('turn/end', SessionSeq(1)),
-      selected('minimal', SessionSeq(2)), selected('chat', SessionSeq(3)),
-    ])
-    expect(definition.wire.view(recorded)).toBe(true)
-
-    const started = definition.apply(recorded, turn('turn/start', SessionSeq(4)))
-    expect(definition.wire.view(started)).toBe(false)
-    expect(definition.apply(started, selected('standard', SessionSeq(5)))).toBe(started)
-    expect(definition.stateSchema.parse(started)).toBe('started')
-  })
-
-  it('returns the same state for events it does not fold', () => {
-    const state = definition.init(header())
-
-    expect(definition.apply(state, turn('turn/end', SessionSeq(0)))).toBe(state)
+  it('replays completed turns as selectable and locks only an open turn', () => {
+    const prior = [turn('turn/start', SessionSeq(0)), turn('turn/end', SessionSeq(1)), selected('minimal', SessionSeq(2))]
+    const saved = fold(prior)
+    expect(definition.wire.view(saved)).toBe(true)
+    const suffix = [turn('turn/start', SessionSeq(3)), turn('turn/end', SessionSeq(4))]
+    expect(fold([...prior, suffix[0]!])).toBe(false)
+    const restored = definition.stateSchema.parse(saved)
+    expect(suffix.reduce<State>((state, event) => definition.apply(state, event), restored)).toBe(fold([...prior, ...suffix]))
+    expect(definition.stateSchema.safeParse('started').success).toBe(false)
+    expect(definition.stateVersion).toBe(2)
   })
 })

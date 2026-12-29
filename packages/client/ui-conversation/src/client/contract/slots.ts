@@ -438,7 +438,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
         'conversation.hero.headline': { kind: 'hoc'; scope: 'root'; inline: true }
         'conversation.hero.workspace': { kind: 'single'; scope: 'root' }
         'conversation.hero.workspace.mark': { kind: 'list'; scope: 'session'; inline: true }
-        'conversation.hero.agentPreset': { kind: 'single'; scope: 'session-maybe' }
         'conversation.hero.options': { kind: 'list'; scope: 'session' }
       }
       inject: ConversationInjected
@@ -699,6 +698,8 @@ export interface ComposerBarInjected {
   /** Restart one failed file upload; absent without a session. */
   retryFileUpload: ((id: DraftAttachmentId) => void) | undefined
   toggleCommandMenu: ((selection: EditSelection) => void) | undefined
+  /** Persist the per-Session recovery toggle or retry count without touching the editor. */
+  setRecovery?: (setting: boolean | number | 'work') => Promise<void>
   stop: (() => void) | undefined
   /**
    * Submit empty input to retry the displayed failed generation.
@@ -750,6 +751,7 @@ const baseComposerChildren = {
 export const inputBarChildren = {
   ...baseComposerChildren,
   'conversation.input.directoryFlow': { kind: 'single', scope: 'root' },
+  'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
   'conversation.input.placeholder': { kind: 'chain', scope: 'session', inline: true },
 } as const satisfies ChildrenDecl
 

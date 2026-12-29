@@ -649,15 +649,12 @@ serviceFor<K extends string & keyof Context>(agent: { ctx: Context }, name: K): 
  */
 async recompose(ctx: Context, id: string): Promise<AgentPreset>
 
-/** Select a preset while no turn is running and none has started under the
- * Session's recorded preset. A Session that records no preset stays
- * selectable whatever turns its log holds. A Session whose log records the
- * preset and whose Agent runs its current revision keeps its composition;
- * nothing is logged or announced.
+/** Select the preset for the next turn, retaining earlier messages and tool results.
+ * A repeated selection of the same revision appends nothing.
  * @param agent Target Agent.
  * @param agentPreset Requested identity.
  * @returns Committed preset identity.
- * @throws RemoteError `agent-preset/locked` once the Session's preset is fixed.
+ * @throws RemoteError `agent-preset/locked` while another activity owns the Agent.
  */
 @Remote('select') async select(agent: Agent, agentPreset: string): Promise<string>
 

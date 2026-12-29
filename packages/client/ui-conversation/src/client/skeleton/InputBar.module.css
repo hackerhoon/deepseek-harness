@@ -39,6 +39,46 @@
   padding: 0 var(--dsh-composer-side-clearance);
 }
 
+.recovery {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  align-items: center;
+  width: 100%;
+  max-width: var(--dsh-composer-card-max-width);
+  box-sizing: border-box;
+  column-gap: 8px;
+  padding: 4px 8px 8px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.recovery > :first-child {
+  flex-shrink: 0;
+}
+
+.retrySetting {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 9px;
+  color: var(--dsw-alias-label-secondary);
+  border-left: 1px solid var(--dsw-alias-border-l1);
+  font-size: 12px;
+}
+
+.retrySetting select:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+
+.recoveryHint {
+  flex: 1 1 230px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .notice {
   width: 100%;
   max-width: var(--dsh-composer-card-max-width);
@@ -285,7 +325,7 @@
   container-type: inline-size;
 }
 
-.row[data-model-compact] {
+.row[data-model-compact]:not([data-session-controls]) {
   --dsh-composer-model-text-display: none;
   --dsh-composer-model-icon-display: block;
 }
@@ -326,6 +366,107 @@
   .modes,
   .trailing {
     gap: 8px;
+  }
+}
+
+/* Session settings stay in reading order, with Send at the far edge. */
+.row[data-session-controls] {
+  --dsh-session-effort-shrink: 0;
+  --dsh-session-chip-width: 146px;
+  --dsh-session-model-width: min(310px, 43cqi);
+  column-gap: 0;
+  row-gap: 4px;
+}
+
+.modePicker,
+.row[data-session-controls] .modes,
+.row[data-session-controls] .standardControls {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.modePicker:empty,
+.row[data-session-controls] .modes:empty,
+.row[data-session-controls] .standardControls:empty,
+.row[data-session-controls] .standardControls[hidden] {
+  display: none;
+}
+
+.row[data-session-controls] .tools {
+  gap: 0;
+}
+
+.row[data-session-controls] .trailing:not(.trailingActive) {
+  flex: 1 1 auto;
+  margin-left: 0;
+  gap: 6px;
+}
+
+.row[data-session-controls] .standardControls {
+  gap: 0;
+  margin-right: auto;
+}
+
+.row[data-session-controls] :is(.modePicker, .modes, .standardControls):not(:empty)::before {
+  content: '';
+  flex: none;
+  width: 1px;
+  height: 14px;
+  margin: 0 5px;
+  background: var(--dsw-alias-border-l1);
+}
+
+.addLabel {
+  display: none;
+}
+
+.row[data-session-controls] .add {
+  display: inline-flex;
+  gap: 4px;
+  width: auto;
+  padding: 0 8px;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.row[data-session-controls] .addLabel {
+  display: inline;
+}
+
+@media (hover: hover) {
+  .row[data-session-controls] .add:not(:disabled):hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+@container (max-width: 620px) {
+  .row[data-session-controls] .tools,
+  .row[data-session-controls] .standardControls {
+    --dsh-short-label: inline;
+    --dsh-session-value: none;
+    --dsh-session-padding: 0 5px;
+    --dsh-session-chip-width: min(110px, 21cqi);
+    --dsh-session-model-width: min(110px, 21cqi);
+  }
+
+  .row[data-session-controls] .add {
+    padding: 0 5px;
+  }
+
+  .row[data-session-controls] :is(.modePicker, .modes, .standardControls):not(:empty)::before {
+    margin: 0 3px;
+  }
+}
+
+@container (max-width: 295px) {
+  .row[data-session-controls] .tools,
+  .row[data-session-controls] .standardControls {
+    --dsh-session-padding: 0 3px;
+    --dsh-session-chevron: none;
   }
 }
 

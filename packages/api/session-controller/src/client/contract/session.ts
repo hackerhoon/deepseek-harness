@@ -161,9 +161,10 @@ export interface ISession {
    * Execute one slash-command line against this session's agent — pure
    * admission semantics (the host executor durably logs the lifecycle).
    * @param line - the full command line, leading slash included.
-   * @returns the admission result, or the Remote face's error branch.
+   * @param signal - optional command cancellation.
+   * @returns the admission result including any handler failure, or a Remote error.
    */
-  command(line: string): Promise<RemoteResult<{ matched: boolean }>>
+  command(line: string, signal?: AbortSignal): Promise<RemoteResult<{ matched: boolean; failure?: string }>>
 }
 
 /**

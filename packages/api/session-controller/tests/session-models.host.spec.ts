@@ -488,6 +488,21 @@ describe('Web session model selection', () => {
     await ctx.fiber.dispose()
   })
 
+  it('keeps composer changes local to the chosen Session', async () => {
+    const { ctx, sessionId } = await harness()
+    const save = vi.fn(async () => {})
+    const remote = await createSessionTestRemote(ctx, {
+      defaultModelSelection: () => ({ provider: 'deepseek-official', model: 'deepseek-chat' }),
+      saveDefaultModelSelection: save,
+      cwd: '/tmp',
+    })
+    const choice = { provider: 'deepseek-official', model: 'deepseek-reasoner', reasoningEffort: 'max' }
+    expectValue(await remote.selectModel({ sessionId, ...choice, sessionOnly: true }))
+    expect(currentSelection(ctx, sessionId)).toEqual(choice)
+    expect(save).not.toHaveBeenCalled()
+    await ctx.fiber.dispose()
+  })
+
   it('accepts consecutive model switches while default persistence is blocked', async () => {
     const { ctx, sessionId } = await harness()
     const release = Promise.withResolvers<undefined>()

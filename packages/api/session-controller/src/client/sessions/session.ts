@@ -407,11 +407,13 @@ export class Session implements SessionFace {
    * admission semantics (the host executor durably logs the lifecycle;
    * outcomes render as flow nodes, never as a response echo).
    * @param line - the full command line, leading slash included.
-   * @returns the admission result.
+   * @param signal - cancel a pending command if its composer is disposed.
+   * @returns admission plus an optional handler failure so a composer can retain its draft.
    */
-  async command(line: string): Promise<RemoteResult<{ matched: boolean }>> {
-    const result = await this.remote.commands.execute(this.sessionId, line, [])
+  async command(line: string, signal?: AbortSignal): Promise<RemoteResult<{ matched: boolean; failure?: string }>> {
+    const result = await this.remote.commands.execute(this.sessionId, line, [], signal)
     if (!result.ok) return result
+    if (result.value?.result.kind === 'error') return { ok: true, value: { matched: true, failure: result.value.result.text } }
     return { ok: true, value: { matched: result.value !== undefined } }
   }
 

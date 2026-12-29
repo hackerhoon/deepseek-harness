@@ -211,9 +211,8 @@ Source: [`packages/core/agent/src/types.ts`](../packages/core/agent/src/types.ts
 
 ```ts persistence-catalog
 /**
- * The session's agent preset was recorded after creation: chosen before a
- * turn started under the previously recorded preset, or recorded when a
- * Session without one started a turn. Log-only: it records the composition
+ * A preset was selected between turns or recorded on the first use of
+ * a Session without a preset. Log-only: it records the composition
  * later turns ran under, so a resumed or forked session rebuilds the same
  * one instead of the header's creation-time value. Subagent restoration
  * reads this saved selection independently of its creator (`dsh-subagent`

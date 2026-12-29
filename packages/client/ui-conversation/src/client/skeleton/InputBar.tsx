@@ -17,7 +17,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react'
 import clsx from 'clsx'
 import {
-  focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, Toast, Tooltip,
+  focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, Switch, Toast, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 // Type-only: the `useMobile` standard prop merge.
 import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
@@ -48,7 +48,7 @@ export type InputBarProps = ComposerBarProps<keyof typeof inputBarChildren>
 export const InputBar = memo(function InputBar({
   useSession, useInput, inputActions, keyboard, addFiles, removeAttachment, resolveDraftAttachments,
   retryFileUpload, registerFileIntake, folderPicker,
-  toggleCommandMenu, stop, retry, t,
+  toggleCommandMenu, stop, retry, t, setRecovery,
   renderSlot, renderSlotChain, useBusyEnter, useFileUploads, useNotices, useLexicon, useMenuLauncher, useStopShortcut,
   useAccess, useMobile, useDocumentPortal,
   useProjection, sessionId, variant, occurrence, disabled: inert = false, blocked,
@@ -83,6 +83,12 @@ export const InputBar = memo(function InputBar({
   const historyOpen = useSession(s => s.openState === 'open') ?? false
   const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
   const subagent = useSession(s => s.subagent) ?? null
+  const preview = useProjection('draftRecovery', value => value)
+  const work = useProjection('workRecovery', value => value)
+  const recovery = work === true || preview
+  const previewOnly = preview === true && subagent === null
+  const retryLimit = useProjection('draftRetryLimit', value => value)
+  const [savingRecovery, setSavingRecovery] = useState(false)
   const removed = useSession(s => s.removed) ?? false
   // Plan mode swaps the composer placeholder (the projection is the folded
   // host value; owner-prop placeholders — hero, session-unavailable — win).
@@ -157,13 +163,20 @@ export const InputBar = memo(function InputBar({
 
   const continuable = subagent?.address.mode === 'continuable'
   const disabled = removed || inert || !live || blocked !== undefined
-  const locked = disabled
+  const locked = disabled || savingRecovery
   // The model seat is the ONE control a block leaves live: every block this
   // contract has is cleared by choosing a model, so locking it too would leave
   // the composer asking for the only thing it prevents. The other reasons to
   // be disabled do lock it — there is no session to choose a model for.
-  const modelSeatLocked = removed || inert || !live
   const machineBusy = input?.phase === 'adjudicating' || input?.phase === 'submitting' || input?.phase === 'sending'
+  const saveRecovery = useCallback((setting: number | boolean | 'work') => {
+    if (!setRecovery || savingRecovery) return
+    setSavingRecovery(true)
+    void setRecovery(setting).catch(() => { showToast(t('recovery.error')) })
+      .finally(() => { setSavingRecovery(false) })
+  }, [setRecovery, savingRecovery, showToast, t])
+  const settingsBusy = running || machineBusy || submissionPending || savingRecovery
+  const modelSeatLocked = removed || inert || !live || settingsBusy
   // The message waits for the Host to accept it; Send shows progress instead of the arrow.
   const sending = input?.phase === 'sending'
   // The no-workspace surface remains the resident DOM node but acts as the
@@ -385,12 +398,12 @@ export const InputBar = memo(function InputBar({
   // nor a `/` line headed for adjudication — so it never describes a delivery
   // the click cannot or does not perform; every other state keeps plain Send.
   const primaryStops = running && steeringAvailable && !sending && (empty || blocked !== undefined)
-  const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+  const primaryRetries = !previewOnly && !running && subagent === null && empty && retryableFailure !== undefined
     && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
     && input.phase === 'plain' && retry !== undefined
   // Disabled native buttons may omit mouseleave; their tooltip must close from state.
   const primaryDisabled = primaryStops ? stopAction === undefined
-    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+    : (!primaryRetries && empty) || locked || machineBusy || uploadsPending
   const interruptible = running && steeringAvailable && sending
   const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
   const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
@@ -436,7 +449,7 @@ export const InputBar = memo(function InputBar({
     return translated !== hintKey ? translated : rawHint
   })()
 
-  const placeholderText = placeholder ?? (disabled
+  const placeholderText = previewOnly && !disabled ? t('recovery.hint') : placeholder ?? (disabled
     ? t('placeholder.unavailable')
   // The steer hint deliberately outranks the plan placeholder:
   // while it shows, the whole-queue gesture is genuinely available
@@ -459,6 +472,42 @@ export const InputBar = memo(function InputBar({
       {notice?.level === 'info' && (
         <div className={css.notice} role="status">
           {notice.text}
+        </div>
+      )}
+      {sessionId !== undefined && subagent === null && !promptDenied && setRecovery !== undefined && typeof recovery === 'boolean' && (
+        <div className={css.recovery}>
+          <Switch label={t('recovery.label')} checked={recovery}
+            disabled={locked || !historyOpen || machineBusy || running || submissionPending}
+            onChange={saveRecovery}
+          />
+          <span>{t('recovery.label')}</span>
+          {recovery && typeof work === 'boolean' && (
+            <label className={css.retrySetting}>
+              <select className={css.select} value={previewOnly ? 'preview' : 'work'} aria-label={t('recovery.mode')}
+                disabled={locked || settingsBusy || !historyOpen}
+                onChange={(event) => { saveRecovery(event.currentTarget.value === 'work' ? 'work' : true) }}
+              >
+                <option value="preview">{t('recovery.preview')}</option>
+                <option value="work">{t('recovery.work')}</option>
+              </select>
+            </label>
+          )}
+          {recovery && typeof retryLimit === 'number' && (
+            <label className={css.retrySetting}>
+              {t('recovery.limit')}
+              <select className={css.select} value={retryLimit} aria-label={t('recovery.limit')}
+                disabled={locked || !historyOpen || settingsBusy}
+                onChange={(event) => { saveRecovery(Number(event.currentTarget.value)) }}
+              >
+                {[0, 1, 2, 3, 4, 5].map(count => (
+                  <option key={count} value={count}>{t('recovery.count', { count })}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {recovery && <span className={css.recoveryHint}>
+            {previewOnly ? t('recovery.hint') : t('recovery.workHint')}
+          </span>}
         </div>
       )}
       {/* Trigger clicks land on the card, not the editor: the toolbar row's
@@ -527,7 +576,7 @@ export const InputBar = memo(function InputBar({
           hint={hint}
           showPlaceholder={draft === '' && attachments.length === 0 && !claimActive}
         />
-        <div ref={rowRef} className={css.row}>
+        <div ref={rowRef} className={css.row} data-session-controls={sessionId !== undefined && subagent === null ? '' : undefined}>
           <div className={css.tools} hidden={activity}>
             <Tooltip label={t('input.commands')} side="top" delayMs={500} portal>
               <button
@@ -541,6 +590,7 @@ export const InputBar = memo(function InputBar({
                 onClick={onToggleCommandMenu}
               >
                 <IconPlusOutlineMedium size={14} />
+                <span className={css.addLabel}>{t('input.add')}</span>
               </button>
             </Tooltip>
             <input
@@ -552,17 +602,20 @@ export const InputBar = memo(function InputBar({
               hidden
               onChange={onPickFiles}
             />
-            <div className={css.modes}>
-              {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
-              {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
+            <div className={css.modePicker}>
+              {variant === 'hero' && renderSlot('conversation.hero.agentPreset', {})}
+              {input === undefined || sessionId === undefined
+                ? null
+                : renderSlot('conversation.input.left', {})}
             </div>
-            {input === undefined || sessionId === undefined
-              ? null
-              : renderSlot('conversation.input.left', {})}
+            <div className={css.modes}>
+              {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked: locked || settingsBusy })}
+              {previewOnly || sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
+            </div>
           </div>
           <div className={clsx(css.trailing, activity && css.trailingActive)}>
             <div className={css.standardControls} hidden={activity}>
-              {input === undefined || sessionId === undefined
+              {previewOnly || input === undefined || sessionId === undefined
                 ? null
                 : renderSlot('conversation.input.right', {})}
               {sessionId === undefined ? null : renderSlot('conversation.input.model', { locked: modelSeatLocked })}

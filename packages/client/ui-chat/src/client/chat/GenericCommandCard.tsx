@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import type { ChatViewSlotProps, CommandRowOwnerProps } from '../contract/slots.ts'
 import { CommandStatusRow } from './CommandStatusRow.tsx'
+import css from './CommandStatusRow.module.css'
 
 /** Card props: the owner payload plus the render site's locale seat (plain prop). */
 export interface GenericCommandCardProps extends CommandRowOwnerProps {
@@ -23,6 +24,16 @@ export const GenericCommandCard = memo(function GenericCommandCard({ node, t, ru
   // command name.
   const title = node.name ?? t('command.title')
   const state = node.outcome === null ? 'running' : node.outcome.kind === 'error' ? 'error' : 'ok'
+  // Automatic previews are the user's actual conversation, including when
+  // the entire answer is a single long line. Render both halves as inert text.
+  if (node.name === 'draft' && node.args?.startsWith(' auto ')) {
+    return (
+      <div className={css.preview}>
+        <div className={css.previewRequest}>{node.args.slice(' auto '.length)}</div>
+        <div className={css.previewText} data-error={state === 'error' || undefined}>{summary}</div>
+      </div>
+    )
+  }
   const body = text !== undefined && text.includes('\n') ? text : null
   return <CommandStatusRow title={title} state={state} summary={summary} body={body} t={t} />
 })

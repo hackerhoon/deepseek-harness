@@ -343,6 +343,10 @@ function mount(
             // The bar's own seats: recorded so a case can assert what share
             // each tool-row control received.
             seatOwners.push({ key, owner: seatOwner })
+            if (key === 'conversation.hero.agentPreset') {
+              slotCalls.push(key)
+              return <div data-testid="view-conversation.hero.agentPreset" />
+            }
             return null
           }) as InputBarProps['renderSlot']}
           {...bar}
@@ -975,8 +979,7 @@ describe('ConversationRoot resident composer', () => {
     const chip = b.view.getByRole('button', { name: '选择工作区' })
     expect((chip as HTMLButtonElement).disabled).toBe(false)
     expect(b.slotCalls).toContain('conversation.hero.workspace')
-    // The agent-preset chip sits in the same row, for the same reason: both
-    // choices are only open before the first message.
+    // Mode now belongs to the input toolbar on both surfaces.
     expect(b.slotCalls).toContain('conversation.hero.agentPreset')
     expect(b.slotCalls).toContain('conversation.hero.options')
   })
@@ -1043,11 +1046,12 @@ describe('ConversationRoot resident composer', () => {
     expect(within(chip).queryByText('Build machine')).toBeNull()
   })
 
-  it('seats the New Session options after the agent-preset chip, and only for a Session', () => {
+  it('keeps new Session options beside the workspace and the mode picker in the composer', () => {
     const b = mount(sessionSnapshotOf({ blank: true }))
     const preset = within(b.view.container).getByTestId('view-conversation.hero.agentPreset')
     const options = within(b.view.container).getByTestId('view-conversation.hero.options')
-    expect(options.parentElement?.previousElementSibling).toBe(preset)
+    expect(options.parentElement?.parentElement?.contains(preset)).toBe(false)
+    expect(preset.closest('[data-session-controls]')).toBeTruthy()
 
     const cold = mount(sessionSnapshotOf(), [], undefined, { sessionId: undefined })
     expect(cold.slotCalls).toContain('conversation.hero.agentPreset')

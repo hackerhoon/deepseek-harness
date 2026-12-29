@@ -25,6 +25,8 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
+对于发送到本地 oMLX 路由 `http://127.0.0.1:8000/v1` 的主会话工具请求，适配器将流式错误保留为 `OMLX_INVALID_TOOL_CALL`、`OMLX_INCOMPLETE_TOOL_CALL` 或 `OMLX_PARTIAL_TOOL_CALL`。交付不完整或状态不明确时会阻止自动恢复。适配器本身不会重复执行工具。
+
 当组合需要通过 pi-ai 的提供方目录、或通过 pi-ai 已安装目录未描述的网关路由模型请求时挂载本插件。`providers` 字典配置本条目自己的路由：每个键都是请求用 `GenerateOptions.provider` 选择的提供方路由名。需要添加路由而又不重写该字典的配置层，改为写一个[提供方条目](#add-a-route-from-another-composition-layer)。
 
 适配器接受 LLM 服务的[仅供请求使用的 user 输入](../llm/README.zh.md#use-this-package)，并可将其与持久历史混用。user 身份与来源不会进入 pi-ai 内容；assistant 回放元数据和工具调用关联仍由持久消息携带。

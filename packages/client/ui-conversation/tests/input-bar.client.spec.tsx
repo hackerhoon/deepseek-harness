@@ -2214,7 +2214,7 @@ describe('command launcher chrome and control seats', () => {
     // seat set is the contract).
     expect([...new Set(slotCalls.map(c => c.key))]).toEqual([
       'conversation.input.overlay', 'conversation.input.attachments',
-      'conversation.input.permission', 'conversation.input.plan', 'conversation.input.left',
+      'conversation.input.left', 'conversation.input.permission', 'conversation.input.plan',
       'conversation.input.right', 'conversation.input.model', 'conversation.input.activity',
       'conversation.composer.dock',
     ])
@@ -2281,7 +2281,13 @@ describe('command launcher chrome and control seats', () => {
     cleanup()
     const live = bench({ running: true })
     const liveControls = live.slotCalls.filter(call => controlKeys.has(call.key))
-    expect(liveControls.every(c => !(c.owner as { locked: boolean }).locked)).toBe(true)
+    for (const c of liveControls) {
+      expect((c.owner as { locked: boolean }).locked).toBe(c.key !== 'conversation.input.plan')
+    }
+    cleanup()
+    const idle = bench({ running: false })
+    const idleControls = idle.slotCalls.filter(call => controlKeys.has(call.key))
+    expect(idleControls.every(c => !(c.owner as { locked: boolean }).locked)).toBe(true)
     expect(attachmentOwner(live.slotCalls).canAcceptDrop).toBe(true)
   })
 

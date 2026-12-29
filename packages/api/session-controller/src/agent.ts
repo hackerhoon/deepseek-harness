@@ -438,7 +438,7 @@ export class ApiSessionAgentController {
   /** Whether no turn has started or is running. */
   private isBlank(session: Session): boolean {
     const boundary = this.ctx.agents.turnBoundaryOf(session)
-    return boundary.openTurnStartSeq === null && boundary.lastTurn === 0
+    return boundary.openTurnStartSeq === null && boundary.lastTurn === 0 && this.ctx.sessionQuery.getListMetadata(session).blank
   }
 
   /** Without a roster, reuse cannot apply a named preset. */

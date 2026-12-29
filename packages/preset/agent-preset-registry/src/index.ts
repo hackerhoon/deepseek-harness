@@ -57,7 +57,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     selectedDefault: z.string().volatile(),
   })
   private agentPresetProjectionHandle!: ProjectionHandle<string | null>
-  private selectableProjectionHandle!: ProjectionHandle<'unrecorded' | 'recorded' | 'started'>
+  private selectableProjectionHandle!: ProjectionHandle<boolean>
   private readonly owner: Context
   private readonly definitions = new Map<string, Definition>()
   private readonly generations = new Map<ScopeKey, Generation>()
@@ -390,29 +390,54 @@ export class AgentPresetRegistry extends TypertRemoteService {
     return preset
   }
 
-  /** Select a preset while no turn is running and none has started under the
-   * Session's recorded preset. A Session that records no preset stays
-   * selectable whatever turns its log holds. A Session whose log records the
-   * preset and whose Agent runs its current revision keeps its composition;
-   * nothing is logged or announced.
+  /** Select the preset for the next turn, retaining earlier messages and tool results.
+   * A repeated selection of the same revision appends nothing.
    * @param agent Target Agent.
    * @param agentPreset Requested identity.
    * @returns Committed preset identity.
-   * @throws RemoteError `agent-preset/locked` once the Session's preset is fixed.
+   * @throws RemoteError `agent-preset/locked` while another activity owns the Agent.
    */
   @Remote('select')
   async select(agent: Agent, agentPreset: string): Promise<string> {
     const turn = (this.switches.get(agent.id) ?? Promise.resolve()).then(async () => {
-      const boundary = this.owner.agents.turnBoundaryOf(agent.session)
-      if (boundary.openTurnStartSeq !== null || this.selectableProjectionHandle.stateOf(agent.session) === 'started') {
-        throw new RemoteError('agent-preset/locked', 'This session has already started', { sessionId: agent.id, agentPreset })
-      }
+      const locked = () => new RemoteError('agent-preset/locked', 'Wait for the current task to finish before switching modes.', {
+        sessionId: agent.id, agentPreset,
+      })
+      if (!this.selectableProjectionHandle.stateOf(agent.session) || agent.status === 'running') throw locked()
       const current = this.definitions.get(agentPreset)?.generation
-      if (current !== undefined && this.generationFor(agent.ctx) === current
+      const previous = this.generationFor(agent.ctx)
+      if (current !== undefined && previous === current
         && this.agentPresetProjectionHandle.stateOf(agent.session) === agentPreset) return agentPreset
-      const preset = await this.recompose(agent.ctx, agentPreset)
-      agent.session.append('agent-preset/selected', { agentPreset: preset.id })
-      return preset.id
+      // Claim idle before resolving the asynchronous mount. A prompt arriving during
+      // the change waits in the Agent inbox until the new binding and log agree.
+      try {
+        return agent.runMaintenance(async (signal) => {
+          const next = await this.retain(agentPreset)
+          if (previous !== undefined) previous.users++
+          try {
+            signal.throwIfAborted()
+            await this.bind(agent.ctx, next)
+            try {
+              signal.throwIfAborted()
+              agent.session.append('agent-preset/selected', { agentPreset })
+            } catch (error) {
+              if (previous !== undefined) await this.bind(agent.ctx, previous)
+              throw error
+            }
+            try { this.owner.emit('tools/change') }
+            catch (error) { this.owner.logger.warn(`Preset tools observer: ${String(error)}`) }
+            return agentPreset
+          } finally {
+            next.users--
+            if (previous !== undefined) previous.users--
+            await this.collect(next)
+            if (previous !== undefined) await this.collect(previous)
+          }
+        })
+      } catch {
+        // runMaintenance throws synchronously only when the Agent has already been claimed.
+        throw locked()
+      }
     })
     const guard = turn.catch(() => undefined)
     this.switches.set(agent.id, guard)

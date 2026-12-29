@@ -19,3 +19,13 @@
   color: var(--dsw-alias-label-caption);
   white-space: normal;
 }
+
+.shortLabel {
+  display: var(--dsh-short-label, none);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shortLabel::before {
+  content: attr(data-short-label);
+}

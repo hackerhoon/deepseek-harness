@@ -28,6 +28,8 @@ Desktop and Web interactions follow the [product analytics policy](../product-an
 <a id="conversation-assembly"></a>
 ## Conversation assembly
 
+When the Korean companion is installed, the composer distinguishes text previews from general work. Choosing general work explicitly keeps normal prompts, attachments, permissions and approvals. The recovery mode and extra attempts follow the session across devices.
+
 `UiConversation.events` is the single registry for event Definitions, and `UiConversation.views` is the single registry for target snapshot builders. Both registries reject duplicate keys, preserve registration order, return idempotent disposers, and rebuild existing bindings when their contribution roster changes. `UiConversation.binding(bindingOrSessionId)` returns one identity-stable Conversation binding for the current Session Controller binding. It does not open another event source. A View Definition may list the focus kinds it `accepts`; a focus is a `ConversationFocus` value tagged by `kind`, such as `{ kind: 'tool-call', callId }` or `{ kind: 'request', turn, step }`. Conversation supplies each Inspect callback only while a target accepting that kind has a visible View entry; Chat consumes these callbacks without selecting a target.
 
 `ConversationBinding.openTurn` is an identity-stable, read-only source of the latest turn number when its start is loaded and it remains open, or `undefined` otherwise. While the `conversation` retain facet is held, observed turn changes publish synchronously even when no View is active. Fixed stop input reads this source alongside Session running and pending-interaction state. Unloading the Session binding detaches its event-source subscription.

@@ -3,6 +3,31 @@
   flex-direction: column;
 }
 
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-primary);
+  font-size: var(--dsh-content-font-size, 14px);
+  line-height: 1.6;
+  user-select: text;
+}
+
+.previewRequest {
+  align-self: flex-end;
+  max-width: 82%;
+  padding: 8px 12px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.previewText[data-error] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
 .leading {
   flex-shrink: 0;
 }
