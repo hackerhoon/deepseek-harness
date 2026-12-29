@@ -3,9 +3,9 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 220px;
-  height: 28px;
-  padding: 0 4px 0 12px;
+  max-width: var(--dsh-session-chip-width, 220px);
+  height: 32px;
+  padding: var(--dsh-session-padding, 0 6px);
   border: none;
   /* Rounded chip chrome, matching the sibling model trigger. */
   border-radius: var(--dsw-radius-sm);
@@ -34,7 +34,7 @@
 }
 
 .triggerIcon {
-  display: inline-flex;
+  display: var(--dsh-session-value, inline-flex);
   flex: 0 0 auto;
 }
 
@@ -45,6 +45,7 @@
 }
 
 .triggerLabel {
+  display: var(--dsh-session-value, inline);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -84,18 +85,20 @@
   transition: transform 120ms ease;
 }
 
-/* Narrow composer: mode text collapses while icons stay visible.
-   Only triggers that actually carry a mode glyph drop their label —
-   a host-configured mode without one keeps its text as the sole identifier.
-   The 460px cut is the point where the row (attach + modes + model + send)
-   starts squeezing labels; the container is the composer row (InputBar .row —
-   anonymous query because CSS modules hash container-names per module). */
-@container (max-width: 460px) {
-  .triggerIcon ~ .triggerLabel {
-    display: none;
-  }
+.shortLabel {
+  display: var(--dsh-short-label, none);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trigger .chevron {
+  display: var(--dsh-session-chevron, inline-flex);
 }
 
 .chevronOpen {
   transform: rotate(180deg);
+}
+
+.shortLabel::before {
+  content: attr(data-short-label);
 }

@@ -1,15 +1,4 @@
-/**
- * The session header's agent-preset label.
- *
- * Read-only by construction: a session's composition is fixed once a turn
- * starts under its recorded preset, and a header is only worth reading after
- * that. Offering a control here would promise a switch the host refuses;
- * naming what the session runs is the honest affordance. The choice itself
- * lives on the new-session screen ({@link AgentPresetSeat}), or in the
- * composer of a started Session whose preset can still change
- * ({@link AgentPresetComposerSeat}); the label stays out while that chip
- * names the preset.
- */
+/** The header identifies the active preset when the composer cannot offer a switch. */
 
 import { useEffect } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'

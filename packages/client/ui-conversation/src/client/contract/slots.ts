@@ -1,6 +1,7 @@
 /** Target-neutral Conversation slot declarations and composed component props. */
 import type { ReactNode, RefObject } from 'react'
 import type { FileAttachmentRef, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
+import type { DirectoryListing } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { FileUploadReceiptId } from '@deepseek-ai/dsh-client-file-upload/client'
 import type { FileDragActions, ImageLightboxLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -345,6 +346,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
      * the document body because the docked composer contains them.
      */
     'conversation.input.overlay': { kind: 'list'; scope: 'session' }
+    /** Mounted only for a pending folder reference. This picker never switches workspaces. */
+    'conversation.input.directoryFlow': {
+      kind: 'single'
+      scope: 'root'
+      owner: {
+        title: string
+        confirmLabel: string
+        listDirectory(path?: string, signal?: AbortSignal): Promise<DirectoryListing>
+        onPicked(path: string): void
+        onCancel(): void
+        onError(message: string): void
+      }
+    }
     /**
      * Ambient entries below the composer card; fixed overlays must portal to the document body
      * because the docked composer contains them.
@@ -424,7 +438,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
         'conversation.hero.headline': { kind: 'hoc'; scope: 'root'; inline: true }
         'conversation.hero.workspace': { kind: 'single'; scope: 'root' }
         'conversation.hero.workspace.mark': { kind: 'list'; scope: 'session'; inline: true }
-        'conversation.hero.agentPreset': { kind: 'single'; scope: 'session-maybe' }
         'conversation.hero.options': { kind: 'list'; scope: 'session' }
       }
       inject: ConversationInjected
@@ -666,6 +679,12 @@ export interface ComposerBarInjected {
   /** Document paste routing across mounted composers. */
   registerFileIntake: ComposerFileIntake
   keyboard: ComposerKeyboard | undefined
+  /** Session-bound folder action, from the Add menu to a single editable reference. */
+  folderPicker?: {
+    bind(open: () => void): () => void
+    listDirectory(path?: string, signal?: AbortSignal): Promise<DirectoryListing>
+    add(path: string): string | null
+  }
   /**
    * Register one picked batch; resolves to the rejection copy or null. Where
    * the browser shell reports host paths (the Desktop application), files
@@ -679,6 +698,8 @@ export interface ComposerBarInjected {
   /** Restart one failed file upload; absent without a session. */
   retryFileUpload: ((id: DraftAttachmentId) => void) | undefined
   toggleCommandMenu: ((selection: EditSelection) => void) | undefined
+  /** Persist the per-Session recovery toggle or retry count without touching the editor. */
+  setRecovery?: (setting: boolean | number | 'work') => Promise<void>
   stop: (() => void) | undefined
   /**
    * Submit empty input to retry the displayed failed generation.
@@ -729,6 +750,8 @@ const baseComposerChildren = {
 /** Child slots owned by the built-in input bar. */
 export const inputBarChildren = {
   ...baseComposerChildren,
+  'conversation.input.directoryFlow': { kind: 'single', scope: 'root' },
+  'conversation.hero.agentPreset': { kind: 'single', scope: 'session-maybe' },
   'conversation.input.placeholder': { kind: 'chain', scope: 'session', inline: true },
 } as const satisfies ChildrenDecl
 

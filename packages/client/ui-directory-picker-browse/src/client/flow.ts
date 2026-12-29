@@ -105,6 +105,8 @@ export interface DirectoryBrowserDialogProps {
    * machine. Omission uses the dialog's own title.
    */
   readonly title?: string
+  /** Localized confirm action when the caller adds a reference rather than opening a workspace. */
+  readonly confirmLabel?: string
   /** The owner's confirm is in flight: Open disables, the view freezes. */
   readonly busy: boolean
   /** List one level of the owner's directory source; absent path means that source's home. */
@@ -129,11 +131,11 @@ export type DirectoryBrowserDialogDefinitionProps = DirectoryBrowserDialogProps 
  * @returns the dialog element (renders nothing while closed).
  */
 export function DirectoryBrowserDialog(props: DirectoryBrowserDialogDefinitionProps): ReactElement {
-  const { createDirectory, title, t, ...input } = props
+  const { createDirectory, title, confirmLabel, t, ...input } = props
   const labels = labelsOf(t)
   return createElement(DirectoryBrowser, {
     ...input,
-    labels: title === undefined ? labels : { ...labels, title },
+    labels: { ...labels, title: title ?? labels.title, open: confirmLabel ?? labels.open },
     ...(createDirectory === undefined ? {} : { create: createOf(createDirectory, t) }),
   })
 }

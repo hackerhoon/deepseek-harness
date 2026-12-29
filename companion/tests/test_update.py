@@ -50,6 +50,17 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual((dest/'new-feature.txt').read_text(),'new upstream feature\n')
         self.assertIn('data-korean-build', (dest/'apps/web/index.html').read_text())
         self.assertTrue((dest/'packages/client/locale/src/locales/ko.ts').is_file())
+        self.assertIn('name: ./draft.mjs', (dest/'companion/korea.patch.yml').read_text())
+        self.assertEqual((dest/'companion/draft.mjs').read_bytes(), (u.ROOT/'companion/draft.mjs').read_bytes())
+        for path in ('companion/tool-recovery.mjs',
+                     'packages/llm/llm-pi-ai/src/omlx-response.ts',
+                     'packages/llm/llm-pi-ai/src/adapter.ts',
+                     'packages/client/ui-conversation/src/client/skeleton/InputBar.tsx',
+                     'packages/client/ui-conversation/src/client/input/hub.ts',
+                     'packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx',
+                     'packages/api/session-controller/src/commands.ts',
+                     'packages/session-query/session-query/src/list-metadata.ts'):
+            self.assertEqual((dest/path).read_bytes(), (u.ROOT/path).read_bytes())
         self.assertEqual(u.selection(),dict(active=rev,previous=u.BASE))
         u.execute('rollback')
         self.assertEqual(u.selection(),dict(active=u.BASE,previous=rev))

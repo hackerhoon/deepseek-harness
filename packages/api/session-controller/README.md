@@ -12,6 +12,8 @@ Desktop and Web interactions follow the [product analytics policy](../../client/
 
 `@deepseek-ai/dsh-api-session-controller` owns the Host `ctx.sessionController` service and the generated Client `session` and `skills` Remote namespaces. It serves Session lifecycle and history, human background-job kill, and user-invocable skill discovery. Use it through API Gateway when a Client needs operations addressed by a Session. For Agent-scoped file references, use [`dsh-file-reference`](../../context/file-reference/README.md).
 
+The optional Korean companion exposes `draftRecovery` for text previews and `workRecovery` for general work. Only text previews block ordinary prompts. The host checks the local project when enabling general work and before retrying a failed response.
+
 ## Table of Contents
 
 - [Use this package](#use-this-package)
@@ -98,7 +100,7 @@ References keep local Session data, scoped Contexts, and history streams alive, 
 
 GUI model selection requires the exact provider/model pair in the available catalog; unavailable choices reject with `session/model-unavailable`. Prompt admission retains the saved route without a catalog availability gate, so request execution reports missing credentials or unavailable models. Availability never substitutes another model or rewrites a Session selection.
 
-A successful `selectModel` response acknowledges the recorded Session selection without waiting for the default profile setting to save. The loop registers its projection; a change applies to the next step while a prepared step retains its captured choice. Default saves run in the background in submission order; a failure logs a warning and leaves the Session selection intact. A Session with no recorded selection or request reads the last successfully saved default through live `AgentOptions` accessors. An explicit choice is recorded even when it equals that default. Omitting reasoning effort clears the explicit effort and lets each request use the adapter default.
+The composer sends `sessionOnly: true` so that switching model or effort never changes another conversation or the default in Settings. For callers that omit this flag, a successful `selectModel` response acknowledges the recorded Session selection without waiting for the default profile setting to save. The loop registers its projection; a change applies to the next step while a prepared step retains its captured choice. Default saves run in the background in submission order; a failure logs a warning and leaves the Session selection intact. A Session with no recorded selection or request reads the last successfully saved default through live `AgentOptions` accessors. An explicit choice is recorded even when it equals that default. Omitting reasoning effort clears the explicit effort and lets each request use the adapter default.
 
 -----
 

@@ -20,7 +20,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-directory-picker-browse/client'
 import type {} from '@deepseek-ai/dsh-client-ui-directory-picker-native/client'
 import { DIRECTORY_PICKER_BACKEND_KEY } from '../advertisement.ts'
 import { DirectoryFlow, type DirectoryFlowRouting, type DirectoryFlowSurface } from './flow.tsx'
-import { DirectoryFlowOutlet } from './outlet.tsx'
+import { ComposerDirectoryOutlet, DirectoryFlowOutlet } from './outlet.tsx'
 
 /** Required services: the slot registry and, for native, the picker-access answers. */
 export const inject = ['slots', 'remoteAccess']
@@ -41,13 +41,18 @@ function surfaceFor(kind: string): DirectoryFlowSurface | undefined {
   }
 }
 
-/** The unified definition and the three occupancies, each an effect of the calling fiber. */
+/** The unified definition and its occupancies, each an effect of the calling fiber. */
 function* registrations(ctx: ClientContext, surface: DirectoryFlowSurface): Generator<() => void, void, void> {
   yield ctx.slots.registerFactory({
     name: 'directory.browser',
     scope: 'root',
     inject: (): DirectoryFlowRouting => ({ surface }),
   }, DirectoryFlow)
+  yield ctx.slots.inject('conversation.input.directoryFlow', () =>
+    ctx.slots.register({
+      name: 'conversation.input.directoryFlow',
+      inject: (): DirectoryFlowRouting => ({ surface }),
+    }, ComposerDirectoryOutlet))
   yield ctx.slots.inject('conversation.hero.workspace.directoryFlow', () =>
     ctx.slots.register({ name: 'conversation.hero.workspace.directoryFlow' }, DirectoryFlowOutlet))
   yield ctx.slots.inject('sidebar.workspaces.directoryFlow', () =>

@@ -1,16 +1,4 @@
-/**
- * The agent-preset chip on the new-session screen, beside the workspace
- * picker.
- *
- * A Session fixes its preset when a turn starts under it: the history is then
- * produced under that preset's tools and the host refuses to swap them. The
- * choice therefore belongs on the screen where a Session starts. A Session
- * that already has turns and no recorded preset gets the same choice in its
- * composer ({@link AgentPresetComposerSeat}).
- *
- * The menu opens on the staged choice, which starts as the deployment default.
- * Picking stages; the choice reaches a session when one becomes current.
- */
+/** Stage the first mode beside the workspace picker. Later turns use the composer picker. */
 
 import { useEffect, useState } from 'react'
 import type { ObservableSnapshot, SnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -142,6 +130,8 @@ export function AgentPresetSeat({
       select={select}
       dismissRefusal={dismissRefusal}
       hint={t('seatHint')}
+      triggerLabel={label}
+      side="top"
       classes={{
         anchor: css.menuAnchor,
         trigger: css.seat,

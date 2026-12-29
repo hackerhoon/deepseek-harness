@@ -11,6 +11,8 @@ English | [中文](README.zh.md)
 
 `@deepseek-ai/dsh-llm-pi-ai` routes model requests to multiple pi-ai providers, OpenAI-compatible gateways, or self-hosted servers from one configuration. Installed pi-ai providers supply endpoint, protocol, and model-catalog defaults; custom routes can declare those values without code changes. Profiles and credentials are resolved for each request, so settings changes take effect on the next request without a restart. Supported providers can use stored OAuth or interactive-key sign-in with cross-process refresh locking. The package may start with no routes and activate when user settings add them.
 
+For main-session tool requests to the local oMLX route at `http://127.0.0.1:8000/v1`, the adapter preserves structured stream errors as `OMLX_INVALID_TOOL_CALL`, `OMLX_INCOMPLETE_TOOL_CALL` or `OMLX_PARTIAL_TOOL_CALL`. Partial or ambiguous delivery prevents automatic recovery. The adapter itself never replays tools.
+
 ## Table of Contents
 
 - [Use this package](#use-this-package)

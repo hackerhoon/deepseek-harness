@@ -108,7 +108,7 @@ describe('declarative preset revisions', () => {
     expect(ctx.agentPresets.composeFrom(createScope(ctx, {}).ctx, ctx)).toBeUndefined()
   })
 
-  it('logs selection and rejects preset changes after the first turn', async () => {
+  it('rejects a switch during a turn and reopens after it ends', async () => {
     const ctx = await setup()
     await declare(ctx, contribution('standard'))
     await declare(ctx, contribution('minimal'))
@@ -116,7 +116,11 @@ describe('declarative preset revisions', () => {
     expect(await ctx.agentPresets.select(agent, 'minimal')).toBe('minimal')
     expect(checkpointRowsOf(ctx, agent.session).agentPreset?.val).toBe('minimal')
     agent.session.append('turn/start', { turn: 1 })
-    await expect(ctx.agentPresets.select(agent, 'standard')).rejects.toThrow('already started')
+    await expect(ctx.agentPresets.select(agent, 'standard')).rejects.toMatchObject({ code: 'agent-preset/locked' })
+    agent.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    expect(await ctx.agentPresets.select(agent, 'standard')).toBe('standard')
+    expect(ctx.agentPresets.composedPreset(agent.ctx)).toBe('standard')
+    expect(checkpointRowsOf(ctx, agent.session).agentPreset?.val).toBe('standard')
   })
 
   it('inventories active and disabled child entries and declared display metadata', async () => {
@@ -352,7 +356,7 @@ it('logs the default preset a blank Session runs once it is selected without a r
   expect(ctx.agentPresets.presetForSession(agent.session)).toBe('standard')
 })
 
-it('keeps a Session that records no preset selectable after its turns, until a turn starts under the selected one', async () => {
+it('allows repeated switches in an imported Session after a turn under a recorded preset', async () => {
   const ctx = await setup()
   await declare(ctx, contribution('standard'))
   await declare(ctx, contribution('minimal'))
@@ -369,9 +373,11 @@ it('keeps a Session that records no preset selectable after its turns, until a t
 
   agent.session.append('turn/start', { turn: 2 })
   agent.session.append('turn/end', { turn: 2, reason: { kind: 'completed' } })
-  expect(ctx.sessionProjections.getProjections(agent.session).values.agentPresetSelectable).toBe(false)
-  await expect(ctx.agentPresets.select(agent, 'minimal')).rejects.toMatchObject({ code: 'agent-preset/locked' })
-  expect(ctx.agentPresets.composedPreset(agent.ctx)).toBe('standard')
+  expect(ctx.sessionProjections.getProjections(agent.session).values.agentPresetSelectable).toBe(true)
+  expect(await ctx.agentPresets.select(agent, 'minimal')).toBe('minimal')
+  expect(ctx.agentPresets.composedPreset(agent.ctx)).toBe('minimal')
+  await expect(ctx.agentPresets.select(agent, 'missing')).rejects.toMatchObject({ code: 'agent-preset/not-found' })
+  expect(ctx.agentPresets.presetForSession(agent.session)).toBe('minimal')
 })
 
 it('refuses a selection while a turn is running in a Session that records no preset', async () => {
@@ -400,7 +406,24 @@ it('records the composed preset before the first turn of a Session that records 
   const recorded = agent.session.snapshotEvents().filter(event => event.type === 'agent-preset/selected' || event.type === 'turn/start')
   expect(recorded.map(event => event.type)).toEqual(['agent-preset/selected', 'turn/start', 'turn/start'])
   expect(recorded[0]).toMatchObject({ data: { agentPreset: 'standard' } })
-  expect(ctx.sessionProjections.getProjections(agent.session).values.agentPresetSelectable).toBe(false)
+  expect(ctx.sessionProjections.getProjections(agent.session).values.agentPresetSelectable).toBe(true)
+})
+
+it('preserves the current composition during another maintenance task', async () => {
+  const ctx = await setup()
+  await declare(ctx, contribution('standard'))
+  await declare(ctx, contribution('minimal'))
+  const agent = await agentOn(ctx, 'maintenance')
+  const release = Promise.withResolvers<void>()
+  const pending = agent.runMaintenance(() => release.promise)
+  try {
+    await expect(ctx.agentPresets.select(agent, 'minimal')).rejects.toMatchObject({ code: 'agent-preset/locked' })
+    expect(ctx.agentPresets.composedPreset(agent.ctx)).toBe('standard')
+  } finally {
+    release.resolve()
+    await pending
+  }
+  expect(await ctx.agentPresets.select(agent, 'minimal')).toBe('minimal')
 })
 
 it('records nothing for an Agent that no preset composes', async () => {

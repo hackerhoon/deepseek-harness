@@ -5,9 +5,9 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 220px;
-  height: 28px;
-  padding: 0 4px 0 12px;
+  max-width: var(--dsh-session-chip-width, 220px);
+  height: 32px;
+  padding: var(--dsh-session-padding, 0 6px);
   border: none;
   border-radius: var(--dsw-radius-sm);
   outline: none;
@@ -39,12 +39,13 @@
   cursor: default;
 }
 
-.seatIcon,
-.chevron {
+.seatIcon {
+  display: var(--dsh-session-value, inline);
   flex: none;
 }
 
 .seatLabel {
+  display: var(--dsh-session-value, inline);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -52,28 +53,7 @@
 }
 
 .chevron {
+  flex: none;
+  display: var(--dsh-session-chevron, inline);
   color: var(--dsw-alias-label-caption);
-}
-
-/* The preset name is the first text the row gives up: the glyph stays, and the
-   trigger keeps its accessible name and title. Above the cut the row fits one
-   line even with both mode names at their 220px caps beside the compact model
-   seat (36 + 220 + 220 + 102 plus three 12px gaps = 614px); below it the name
-   takes no room, and the row stays on one line through the access-mode chip's
-   own cut at 460px. A row that wraps changes the composer height, which
-   restyles the whole transcript. The name is clipped rather than removed
-   (`display: none`), so the trigger's content is the same at every width:
-   a side panel that opens or closes moves the row across the cut, and the
-   accessibility tree must not change with it. The container is the composer
-   row (InputBar .row), queried anonymously because CSS modules hash container
-   names per module. */
-@container (max-width: 620px) {
-  .seatLabel {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
 }

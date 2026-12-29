@@ -137,6 +137,7 @@ export function PresetPicker({
               onClick={() => { setOpen(value => !value) }}
             >
               <IconAgentPresetOutlineRegular className={classes.icon} />
+              <span className={css.shortLabel} aria-hidden data-short-label={t('modeShort')} />
               <span className={classes.label}>{label}</span>
               <IconChevronDownOutlineRegular className={classes.chevron} />
             </button>

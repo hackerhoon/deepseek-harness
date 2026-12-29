@@ -6,6 +6,7 @@
  */
 
 import type { ReactNode } from 'react'
+import type { DirectoryFlowRouting } from './flow.tsx'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 /** Props of the occupant: one hole's owner conversation plus the framework render seats. */
@@ -21,4 +22,21 @@ export function DirectoryFlowOutlet({
   open, busy, onPicked, onCancel, onError, renderFactorySlot,
 }: DirectoryFlowOutletProps): ReactNode {
   return renderFactorySlot('directory.browser', { open, busy, onPicked, onCancel, onError }, { fallback: null })
+}
+
+/**
+ * Pick one existing folder on the connected Host. The composer owns insertion,
+ * so this flow has no workspace creation or navigation actions.
+ * @param props - selection callbacks, directory source and advertised provider.
+ */
+export function ComposerDirectoryOutlet({
+  surface, title, confirmLabel, listDirectory, onPicked, onCancel, onError, renderFactorySlot,
+}: PropsRuntime<'conversation.input.directoryFlow'> & PropsRenderFactories & DirectoryFlowRouting): ReactNode {
+  if (surface === 'directory.browser.native') {
+    return renderFactorySlot('directory.browser.native',
+      { open: true, busy: false, onPicked, onCancel, onError }, { fallback: null })
+  }
+  return renderFactorySlot('directory.browser.dialog', {
+    open: true, busy: false, title, confirmLabel, listDirectory, onOpen: onPicked, onClose: onCancel,
+  }, { fallback: null })
 }

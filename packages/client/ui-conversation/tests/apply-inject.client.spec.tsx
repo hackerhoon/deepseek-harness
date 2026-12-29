@@ -346,6 +346,52 @@ describe('Conversation inject API', () => {
     expect(contributions.size).toBe(0)
   })
 
+  it('adds only a closed folder reference to the originating editable draft', async () => {
+    const b = await bench()
+    onTestFinished(() => b.runtime.dispose())
+    const contributions = new Map<string, CommandContribution>()
+    b.runtime.ctx.provide('commandUi', {
+      register(contribution: CommandContribution) {
+        contributions.set(contribution.name, contribution)
+        return () => { contributions.delete(contribution.name) }
+      },
+    } satisfies Pick<CommandUiContract, 'register'>)
+    await vi.waitFor(() => { expect(contributions.has('folder')).toBe(true) })
+    const folder = contributions.get('folder')!
+    if (folder.ui.kind !== 'action') throw new Error('Folder must open a picker')
+    const target = { sessionId: ROOT }
+    const composer = b.composerApi(ROOT)
+    const picker = composer.folderPicker!
+    const open = vi.fn()
+    const unbind = picker.bind(open)
+    let available = true
+    composer.keyboard!.bindFilePicker({ open: vi.fn(), available: () => available })
+    expect(folder.available(target)).toBe(false)
+    const remove = b.slots.register({ name: 'conversation.input.directoryFlow' }, () => null)
+    expect(folder.available(target)).toBe(true)
+    expect(folder.available({ sessionId: 'another' as SessionId })).toBe(false)
+    const { state, actions } = b.inputApi(ROOT)
+    actions.setDraft('문서')
+    folder.ui.run(target)
+    expect(open).toHaveBeenCalledOnce()
+    expect(picker.add('/proj/한글 자료')).toBeNull()
+    const draft = state.getSnapshot().draft
+    expect(draft).toBe('문서 @"/proj/한글 자료/" ')
+    expect(state.getSnapshot().attachmentIds).toEqual([])
+    expect(picker.add('/proj/a"b')).toBeTruthy()
+    available = false
+    expect(picker.add('/proj/blocked')).toBeTruthy()
+    available = true
+    unbind()
+    expect(folder.available(target)).toBe(false)
+    expect(picker.add('/proj/stale')).toBeTruthy()
+    expect(state.getSnapshot().draft).toBe(draft)
+    expect(b.rootUpload).not.toHaveBeenCalled()
+    expect(b.opened).not.toHaveBeenCalled()
+    expect(b.sessionFake.prompt).not.toHaveBeenCalled()
+    remove()
+  })
+
   it('assembles the target-neutral read face without Session side effects', async () => {
     const b = await bench()
     const { injected } = b.conversationApi(ROOT)

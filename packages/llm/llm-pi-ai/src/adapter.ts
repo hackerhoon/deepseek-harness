@@ -69,6 +69,7 @@ import { requestImageTarget, toPiContext } from './context.ts'
 import { resolveImageRequestBudget } from './image-policy.ts'
 import { conversationUpdates, createModels, getSupportedThinkingLevels } from './models.ts'
 import { toStreamChunks } from './stream.ts'
+import { observeOmlxResponse } from './omlx-response.ts'
 import { bindThinkingToPrefix } from './prefix-binding.ts'
 import type { PrefixDigests } from './prefix-binding.ts'
 import type { PiAiRequestHeaderContext } from './types.ts'
@@ -518,7 +519,11 @@ export class PiAiAdapter extends LlmAdapter {
       // The last response decides: pi-ai reports each one, and a call it
       // resends ends on the response to the request it sent last.
       let lastResponse: ProviderResponse | undefined
+      const local = options.provider === 'omlx' && options.sessionId !== undefined && options.purpose === undefined
+        && model.api === 'openai-completions' && model.baseUrl.replace(/\/$/, '') === 'http://127.0.0.1:8000/v1'
+        && tools.length > 0 ? observeOmlxResponse() : undefined
       const events = snapshot.models.streamSimple(model, context, {
+        ...local === undefined ? {} : { fetch: local.fetch },
         ...profileOptions(profile, reasoning, apiKey),
         onResponse: (response) => { lastResponse = response },
         ...options.temperature === undefined ? {} : { temperature: options.temperature },
@@ -537,7 +542,7 @@ export class PiAiAdapter extends LlmAdapter {
             exhausted = true
             return
           }
-          yield result.value
+          yield local === undefined ? result.value : local.translate(result.value)
         }
       } finally {
         if (!exhausted) {

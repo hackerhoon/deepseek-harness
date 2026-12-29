@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.3.0-rc.3/omlx-tool-errors/guide.md
+/:
+  en: cb61f5ef2fe427e7
+  zh: db49f6a3a595e388
+/handling-omlx-tool-errors:
+  en: e9461861273f2f59
+  zh: bfe7ea2853142438
+/handling-omlx-tool-errors/change:
+  en: 42ae65189582ef27
+  zh: c4117fbf95829180
+/handling-omlx-tool-errors/migration:
+  en: 08791fd80c955c1c
+  zh: 803b0635dd3312ea

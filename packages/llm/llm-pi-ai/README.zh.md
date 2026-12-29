@@ -11,6 +11,8 @@ kind: "package-reference"
 
 `@deepseek-ai/dsh-llm-pi-ai` 通过一份配置把模型请求路由到多个 pi-ai 提供方、OpenAI 兼容网关或自托管服务器。已安装的 pi-ai 提供方会提供端点、协议和模型目录默认值；自定义路由可以直接声明这些值，无需修改代码。profile 与凭据按请求解析，因此设置变更会在下一个请求生效，无需重启。受支持的提供方可以使用已存储的 OAuth 或交互式密钥登录，并通过跨进程锁刷新凭据。本包可以在没有路由时启动，并在用户设置添加路由后将其激活。
 
+对于发送到本地 oMLX 路由 `http://127.0.0.1:8000/v1` 的主会话工具请求，适配器将流式错误保留为 `OMLX_INVALID_TOOL_CALL`、`OMLX_INCOMPLETE_TOOL_CALL` 或 `OMLX_PARTIAL_TOOL_CALL`。交付不完整或状态不明确时会阻止自动恢复。适配器本身不会重复执行工具。
+
 ## 目录
 
 - [使用本包](#use-this-package)

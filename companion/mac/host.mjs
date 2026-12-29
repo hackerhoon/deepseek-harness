@@ -1,5 +1,6 @@
 // The native app owns this child. The web profile owns user login, sessions and pairing.
 import { spawn } from 'node:child_process'
+import { chatModels } from './omlx-catalog.mjs'
 import { readFileSync, existsSync } from 'node:fs'
 import { homedir, networkInterfaces } from 'node:os'
 import { join } from 'node:path'
@@ -35,6 +36,7 @@ if (existsSync(engine)) {
   const settings = JSON.parse(readFileSync(engine, 'utf8'))
   if (settings.server.port === 8000) env.DSH_OMLX_API_KEY = settings.auth.api_key || 'local'
 }
+env.DSH_CHAT_MODELS = JSON.stringify(await chatModels(env))
 const child = spawn(process.execPath, [join(project, 'apps/cli/lib/bin.js'), '--profile', 'web',
   '--patch', join(project, 'companion/korea.patch.yml'), '--no-open', '--port', '18743', '--host', bind,
   '--tls-key', join(state, 'mac.key'), '--tls-cert', join(state, 'mac.crt')], {

@@ -191,6 +191,7 @@ export function PermissionSelect({
             {permissionGlyph(currentValue, 'trigger') !== undefined && (
               <span className={css.triggerIcon} aria-hidden>{permissionGlyph(currentValue, 'trigger')}</span>
             )}
+            <span className={css.shortLabel} aria-hidden data-short-label={t('accessShort')} />
             <span className={css.triggerLabel}>{currentLabel}</span>
             <span className={clsx(css.chevron, open && css.chevronOpen)} aria-hidden>
               <IconChevronDownOutlineRegular />
