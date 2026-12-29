@@ -81,16 +81,16 @@ async function exercise(t, responses, { enabled = true, external = false, work =
   const agent = await ctx.agentLoop.create('test-document', { provider: 'omlx', model: 'demo' }, { cwd })
   if (enabled) {
     const result = await (await ctx.commands.execute(agent, work ? '/recovery work' : '/recovery on', [], AbortSignal.timeout(5000))).result
-    assert.equal(result.kind, restricted && work ? 'error' : 'success')
+    assert.equal(result.kind, 'success')
     const views = ctx.sessionProjections.getProjections(agent.session).values
-    assert.equal(views.workRecovery, work && !restricted)
+    assert.equal(views.workRecovery, work)
     assert.equal(views.draftRecovery, !work)
   }
   if (selected !== undefined) {
     const saved = await (await ctx.commands.execute(agent, '/recovery retries ' + selected, [], AbortSignal.timeout(5000))).result
     assert.equal(saved.kind, 'success')
   }
-  if (work && !restricted) {
+  if (work) {
     const stale = await (await ctx.commands.execute(agent, '/draft auto stale', [], AbortSignal.timeout(5000))).result
     assert.equal(stale.kind, 'error')
     assert.equal(requests.length, 0)
@@ -123,6 +123,16 @@ test('a local external project can recover an agent response without repeating t
   assert.deepEqual(r.attempts, [2])
 })
 
+test('a local external project recovers even if a legacy recovery-exclusions file exists', async t => {
+  const r = await exercise(t, [four, [prefix, invalid], [done]], { external: true, work: true, restricted: true })
+  assert.equal(r.end.kind, 'completed', JSON.stringify(r.end))
+  assert.equal(r.executions, 4)
+  assert.equal(r.calls, 4)
+  assert.equal(r.requests.length, 3)
+  assert.deepEqual(r.requests[2].messages, r.requests[1].messages)
+  assert.deepEqual(r.attempts, [2])
+})
+
 test('a local external project stops when a retry asks for a previous operation', async t => {
   const repeated = calls('a')
   repeated.choices[0].delta.tool_calls[0].id = 'new-id'
@@ -141,7 +151,6 @@ test('a retry that repeats a completed operation is rejected before dispatch', a
 
 for (const [label, sequence, settings, expected, count] of [
   ['disabled', [[invalid]], { enabled: false }, 'OMLX_INVALID_TOOL_CALL', 1],
-  ['an excluded project cannot opt in through an alias', [[invalid]], { external: true, work: true, restricted: true }, 'OMLX_INVALID_TOOL_CALL', 1],
   ['replaced directory', [[invalid]], { external: true, work: true, replaced: true }, 'OMLX_INVALID_TOOL_CALL', 1],
   ['external partial delivery', [[calls('a'), invalid]], { external: true, work: true }, 'OMLX_PARTIAL_TOOL_CALL', 1],
   ['external one retry', [[invalid], [invalid]], { external: true, work: true, selected: 1 }, 'OMLX_INVALID_TOOL_CALL', 2],

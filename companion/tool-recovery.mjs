@@ -1,36 +1,10 @@
 import { homedir } from 'node:os'
 import { isAbsolute, join, sep } from 'node:path'
-import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 
 const jsonFailures = new Set(['OMLX_INVALID_TOOL_CALL', 'OMLX_INCOMPLETE_TOOL_CALL'])
-
-// Local exclusions stay outside the source tree and conversation history.
-function excluded(path) {
-  const file = join(homedir(), 'Library', 'Application Support', 'DSH Korea', 'recovery-exclusions.json')
-  let raw
-  try {
-    raw = readFileSync(file, 'utf8')
-  } catch (error) {
-    // No local exclusions configured. All other read errors prevent recovery.
-    return error.code !== 'ENOENT'
-  }
-  const roots = JSON.parse(raw)
-  if (!Array.isArray(roots)) return true
-  const within = (child, root) => child === root || child.startsWith(root + sep)
-  return roots.some(entry => {
-    if (typeof entry !== 'string' || !isAbsolute(entry)) return true
-    let root
-    try {
-      root = realpathSync.native(entry)
-    } catch (error) {
-      if (error.code !== 'ENOENT') return true
-      root = entry
-    }
-    return within(path, root) || within(root, path)
-  })
-}
 
 /** Bind a local opt-in to a single project, including its filesystem identity. */
 export function workDirectoryKey(ctx, session, legacy = false) {
@@ -40,7 +14,7 @@ export function workDirectoryKey(ctx, session, legacy = false) {
   if (!current || !session.header.cwd || !isAbsolute(current) || !isAbsolute(session.header.cwd)) return null
   try {
     const path = realpathSync.native(current)
-    if (path === sep || path !== realpathSync.native(session.header.cwd) || excluded(path)) return null
+    if (path === sep || path !== realpathSync.native(session.header.cwd)) return null
     if (legacy && path !== realpathSync.native(join(homedir(), 'Documents', 'deepseek-harness', 'default-workspace'))) return null
     const stat = statSync(path, { bigint: true })
     if (!stat.isDirectory()) return null
