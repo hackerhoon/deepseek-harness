@@ -228,80 +228,15 @@ test('plugin shutdown cancels a pending request and prevents late publication', 
   assert.equal(history().at(-1)[1].kind, 'error')
 })
 
-test('automatic preview is opt-in, durable, scoped and idempotent across clients', async t => {
-  const requests = fixture(t, () => result(call('{')), valid)
-  const { ctx, agent, run } = await mount(t)
-  const other = await createLiveSession(ctx, { id: 'second-session' })
-  const enabled = session => ctx.sessionProjections.getProjections(session).values.draftRecovery
-  const changes = () => agent.session.snapshotEvents().filter(e => e.type === 'plugin:korea-draft/recovery')
-  assert.equal(enabled(agent.session), false)
-  assert.equal((await run('/draft auto 첫 메시지')).kind, 'error')
-  assert.equal((await run('/recovery maybe')).kind, 'error')
-  assert.equal(changes().length, 0)
-  assert.equal((await run('/recovery on')).kind, 'success')
-  assert.equal((await run('/recovery on')).kind, 'success')
-  assert.match((await run('/recovery status')).text, /켜짐/)
-  assert.equal(enabled(agent.session), true)
-  assert.equal(enabled(other), false)
-  assert.equal(changes().length, 1)
-  const response = await run('/draft auto 한 줄 요약\n오늘도 좋은 날')
-  assert.equal(response.kind, 'success')
-  assert.match(response.text, /재시도 1 성공/)
-  assert.equal((await run('/recovery off')).kind, 'success')
-  assert.equal(enabled(agent.session), false)
-  assert.equal(changes().length, 2)
-  assert.equal((await run('/draft auto 다른 기기의 이전 요청')).kind, 'error')
-  assert.deepEqual(requests.map(req => req.messages[1].content), ['한 줄 요약\n오늘도 좋은 날', '한 줄 요약\n오늘도 좋은 날'])
-  assert.equal(agent.session.snapshotEvents().filter(e => e.type === 'turn/start').length, 0)
-})
-
-test('checkpoint, replay, fork and suffix restore the last explicit choice without generation', async t => {
-  const requests = fixture(t)
-  const { agent: { session }, ctx, run } = await mount(t)
-  const replay = (rows, id = session.id) => restoreCheckpoint(ctx, rows, {
-    header: { ...session.header, id }, events: session.snapshotEvents(),
-    inheritedEventCount: 0, eventState: 'detached',
-  }).snapshot.values.draftRecovery
-  await run('/recovery on')
-  const rows = checkpointRowsOf(ctx, session)
-  assert.equal(replay(rows), true)
-  assert.equal(replay({}), true)
-  assert.equal(replay({ draftRecovery: { ...rows.draftRecovery, ver: 0 } }), true)
-  assert.equal(replay({}, 'fresh-fork'), false)
-  await run('/recovery off')
-  assert.equal(replay(rows), false)
-  assert.equal(replay({}), false)
-  assert.equal(requests.length, 0)
-})
-
-test('a concurrent operation or running turn cannot change the mode or start a second draft', async t => {
-  const started = Promise.withResolvers()
-  const finish = Promise.withResolvers()
-  const calls = fixture(t, async () => { started.resolve(); await finish.promise; return valid() })
-  const { agent, run } = await mount(t)
-  agent.status = 'running'
-  assert.equal((await run('/recovery on')).kind, 'error')
-  agent.status = 'idle'
-  assert.equal((await run('/recovery on')).kind, 'success')
-  const inFlight = run('/draft auto 코드 예제')
-  await started.promise
-  try {
-    assert.equal((await run('/recovery off')).kind, 'error')
-    assert.equal((await run('/draft auto 두 번째')).kind, 'error')
-  } finally { finish.resolve() }
-  assert.equal((await inFlight).kind, 'success')
-  assert.equal(calls.length, 1)
-  assert.equal((await run('/recovery off')).kind, 'success')
-})
-
-test('the retry count persists per conversation, including zero and reset, without enabling recovery', async t => {
+test('the retry count persists per conversation, including zero and reset', async t => {
   const calls = fixture(t, () => result(call('{')), valid)
   const { agent, ctx, run } = await mount(t)
   const other = await createLiveSession(ctx, { id: 'limit-other' })
   const view = session => ctx.sessionProjections.getProjections(session).values
   assert.equal(view(agent.session).draftRetryLimit, 2)
+  assert.match((await run('/recovery status')).text, /항상 켜져/)
+  assert.equal((await run('/recovery maybe')).kind, 'error')
   assert.equal((await run('/recovery retries 5')).kind, 'success')
-  assert.equal(view(agent.session).draftRecovery, false)
   assert.equal(view(agent.session).draftRetryLimit, 5)
   assert.equal(view(other).draftRetryLimit, 2)
   for (const bad of ['6', '-1', '2.5', '2x', '01']) {
@@ -313,7 +248,6 @@ test('the retry count persists per conversation, including zero and reset, witho
   assert.equal(restore(agent.session.id, rows), 5)
   assert.equal(restore(agent.session.id, {}), 5)
   assert.equal(restore('fork', {}), 2)
-  await run('/recovery on')
   agent.status = 'running'
   assert.equal((await run('/recovery retries 0')).kind, 'error')
   agent.status = 'idle'
@@ -321,37 +255,8 @@ test('the retry count persists per conversation, including zero and reset, witho
   await run('/recovery retries 0')
   assert.equal(view(agent.session).draftRetryLimit, 0)
   assert.equal(agent.session.snapshotEvents().filter(e => e.type === 'plugin:korea-draft/retry-limit').length, 2)
-  assert.equal((await run('/draft auto 행사를 소개해 줘')).kind, 'error')
+  assert.equal((await run('/draft doc 행사를 소개해 줘')).kind, 'error')
   assert.equal(calls.length, 1)
   await run('/recovery retries default')
   assert.equal(view(agent.session).draftRetryLimit, 2)
-})
-
-test('work settings survive checkpoint and suffix replay, stay separate from previews and do not cross forks', async t => {
-  const requests = fixture(t)
-  const { ctx, agent, run } = await mount(t, {}, process.cwd())
-  agent.status = 'running'
-  assert.equal((await run('/recovery work')).kind, 'error')
-  agent.status = 'idle'
-  assert.equal((await run('/recovery work')).kind, 'success')
-  const session = agent.session
-  const rows = checkpointRowsOf(ctx, session)
-  const replay = (data, id = session.id) => restoreCheckpoint(ctx, data, {
-    header: { ...session.header, id }, events: session.snapshotEvents(), inheritedEventCount: 0, eventState: 'detached',
-  }).snapshot.values.workRecovery
-  assert.equal(replay(rows), true)
-  assert.equal(replay({}), true)
-  assert.equal(replay({ workRecovery: { ...rows.workRecovery, ver: 0 } }), true)
-  assert.equal(replay({}, 'fresh-fork'), false)
-  const command = action => run('/recovery ' + action)
-  await command('off')
-  assert.equal(replay(rows), false)
-  assert.equal(replay({}), false)
-  assert.equal((await command('work')).kind, 'success')
-  assert.equal(replay(rows), true)
-  assert.equal(requests.length, 0)
-  await command('on')
-  assert.equal(replay(rows), false)
-  assert.equal(ctx.sessionProjections.getProjections(session).values.draftRecovery, true)
-  assert.equal(requests.length, 0)
 })

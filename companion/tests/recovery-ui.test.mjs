@@ -71,7 +71,7 @@ async function host(home, counts) {
   return { url, stop }
 }
 
-test('desktop and touch clients share recovery on one session and reopen without replay',
+test('built-in tool JSON recovery works automatically without a composer toggle',
   { timeout: 150000, skip: !executablePath && 'Set DSH_PLAYWRIGHT_EXECUTABLE_PATH' }, async t => {
     const home = await mkdtemp(join(tmpdir(), 'dsh-recovery-ui-'))
     await writeFile(join(home, 'fixture.mjs'), mock)
@@ -95,7 +95,6 @@ test('desktop and touch clients share recovery on one session and reopen without
       await page.goto(server.url, { waitUntil: 'domcontentloaded' })
       const welcome = page.getByRole('button', { name: '계속', exact: true }).first()
       await page.locator('[data-composer-input]').first().waitFor()
-      // The host publishes its one-time preview notice after the first render.
       await welcome.waitFor({ timeout: 3500 }).catch(error => {
         if (error.name !== 'TimeoutError') throw error
       })
@@ -103,82 +102,13 @@ test('desktop and touch clients share recovery on one session and reopen without
       return page
     }
     const input = page => page.locator('[data-composer-input][contenteditable=true]').first()
-    const toggle = (page, checked) => page.getByRole('switch', { name: '자동 복구', checked }).first()
-    const mode = p => p.getByRole('combobox', { name: '복구 방식' }).first()
-    const waitMode = async (p, option) => {
-      await p.waitForFunction(value => [...document.querySelectorAll('select')].some(el => el.getAttribute('aria-label') === '복구 방식' && el.value === value && !el.disabled), option)
-    }
-    const limit = p => p.getByRole('combobox', { name: '재시도' }).first()
-    const waitValue = async (p, n) => {
-      await limit(p).waitFor()
-      await p.waitForFunction(value => [...document.querySelectorAll('select')].some(el => el.getAttribute('aria-label') === '재시도' && el.value === value && !el.disabled), String(n))
-    }
     const desktop = await client()
-    const text = '도서관 독서 모임 공지를 써 줘.'
+    assert.equal(await desktop.getByRole('switch', { name: '자동 복구' }).count(), 0)
+    assert.equal(await desktop.getByRole('combobox', { name: '복구 방식' }).count(), 0)
     await input(desktop).click()
-    await desktop.keyboard.insertText(text)
-    await toggle(desktop, false).click()
-    await toggle(desktop, true).waitFor()
-    await waitValue(desktop, 2)
-    await limit(desktop).selectOption('4')
-    await waitValue(desktop, 4)
-    assert.equal(await input(desktop).innerText(), text)
+    await desktop.keyboard.insertText('문서 목차를 정리해 줘.')
     await input(desktop).press('Enter')
-    await desktop.getByText(/재시도 1 성공/).first().waitFor()
-    assert.deepEqual(counts, { drafts: 2, agents: 0 })
-    const phone = await client(true)
-    await toggle(phone, false).waitFor()
-    await phone.touchscreen.tap(25, 25)
-    await phone.getByText('제목 없음', { exact: true }).first().click()
-    await toggle(phone, true).waitFor()
-    await waitValue(phone, 4)
-    await limit(phone).selectOption('1')
-    await waitValue(desktop, 1)
-    if (process.env.DSH_COMPOSER_SCREENSHOTS) {
-      await phone.screenshot({ path: join(process.env.DSH_COMPOSER_SCREENSHOTS, 'limit-phone.png') })
-      await desktop.screenshot({ path: join(process.env.DSH_COMPOSER_SCREENSHOTS, 'limit-desktop.png') })
-    }
-    await input(phone).click()
-    await phone.keyboard.insertText('두 수를 더하는 코드 예제')
-    await phone.getByRole('button', { name: '메시지 보내기', exact: true }).last().click()
-    await desktop.getByText(/Recovered preview OK/).nth(1).waitFor()
-    await toggle(phone, true).click()
-    await toggle(desktop, false).waitFor()
-    await toggle(phone, false).waitFor()
-    // A fresh profile may show the one-time standard-mode guide when switching back.
-    const guide = phone.getByRole('button', { name: '닫기', exact: true }).last()
-    await guide.waitFor({ timeout: 2500 }).catch(error => {
-      if (error.name !== 'TimeoutError') throw error
-    })
-    if (await guide.isVisible()) await guide.click()
-    await toggle(phone, false).click()
-    await toggle(desktop, true).waitFor()
-    await waitMode(phone, 'preview')
-    await mode(phone).selectOption('work')
-    await waitMode(desktop, 'work')
-    await waitMode(phone, 'work')
-    await waitValue(desktop, 1)
-    if (process.env.DSH_COMPOSER_SCREENSHOTS) {
-      await phone.screenshot({ path: join(process.env.DSH_COMPOSER_SCREENSHOTS, 'work-phone.png') })
-    }
-    assert.deepEqual(counts, { drafts: 3, agents: 0 })
+    await desktop.getByText('Recovered work OK', { exact: true }).first().waitFor()
+    assert.deepEqual(counts, { drafts: 0, agents: 2, toolSchemas: 2 })
     await desktop.close()
-    await phone.close()
-    await server.stop()
-    server = await host(home, counts)
-    const restored = await client()
-    await restored.getByText('제목 없음', { exact: true }).first().click()
-    await toggle(restored, true).waitFor()
-    await waitValue(restored, 1)
-    await restored.getByText(/Recovered preview OK/).nth(1).waitFor()
-    await waitMode(restored, 'work')
-    assert.deepEqual(counts, { drafts: 3, agents: 0 })
-    await input(restored).click()
-    await restored.keyboard.insertText('문서 목차를 정리해 줘.')
-    await input(restored).press('Enter')
-    await restored.getByText('Recovered work OK', { exact: true }).first().waitFor()
-    assert.deepEqual(counts, { drafts: 3, agents: 2, toolSchemas: 2 })
-    await mode(restored).selectOption('preview')
-    await waitMode(restored, 'preview')
-    assert.deepEqual(counts, { drafts: 3, agents: 2, toolSchemas: 2 })
   })

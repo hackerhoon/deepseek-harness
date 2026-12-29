@@ -623,7 +623,6 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
             })
           },
         stop: () => { stop(sessionId) },
-        setRecovery: setting => inputHub.setRecovery(sessionId, setting),
         retry: (failureSeq) => { inputHub.retry(sessionId, failureSeq) },
         hooks: {
           stopShortcut,

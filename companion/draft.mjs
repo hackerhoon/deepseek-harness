@@ -1,46 +1,11 @@
-/** Per-session recovery for isolated text previews and explicitly selected agent work. */
-import { installToolRecovery, workDirectoryKey } from './tool-recovery.mjs'
+/** Always-on oMLX tool JSON recovery and explicit /draft text preview command. */
+import { installToolRecovery } from './tool-recovery.mjs'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { appendPluginRecord, pluginRecordOf } from '../packages/core/session-store/lib/index.js'
 
 export const name = 'korea-draft'
 export const inject = ['commands', 'sessionProjections']
-
-const setting = 'plugin:korea-draft/recovery'
-const recoveryState = z.object({ sessionId: z.string(), enabled: z.boolean() })
-const recoveryProjection = {
-  key: 'draftRecovery',
-  stateVersion: 1,
-  stateSchema: recoveryState,
-  init: header => ({ sessionId: header.id, enabled: false }),
-  apply(state, event) {
-    if (event.type !== setting) return state
-    const parsed = recoveryState.safeParse(pluginRecordOf(event)?.data)
-    // A fork has its own opt-in. Never adopt a setting from its parent.
-    if (!parsed.success || parsed.data.sessionId !== state.sessionId || parsed.data.enabled === state.enabled) return state
-    return parsed.data
-  },
-  wire: { viewSchema: z.boolean(), view: state => state.enabled },
-}
-
-// One event switches both views atomically. Earlier preview-only clients see
-// draftRecovery=false during ordinary work and keep their normal prompt path.
-const workRecord = recoveryState.extend({ directory: z.string().regex(/^[a-f0-9]{64}$/u).optional() })
-const workProjection = {
-  key: 'workRecovery',
-  stateVersion: 1,
-  stateSchema: z.object({ sessionId: z.string(), directory: z.string().regex(/^[a-f0-9]{64}$/u).nullable() }),
-  init: header => ({ sessionId: header.id, directory: null }),
-  apply(state, event) {
-    if (event.type !== setting) return state
-    const parsed = workRecord.safeParse(pluginRecordOf(event)?.data)
-    if (!parsed.success || parsed.data.sessionId !== state.sessionId) return state
-    const directory = parsed.data.enabled ? null : parsed.data.directory ?? null
-    return state.directory === directory ? state : { sessionId: state.sessionId, directory }
-  },
-  wire: { viewSchema: z.boolean(), view: state => state.directory !== null },
-}
 
 const retrySetting = 'plugin:korea-draft/retry-limit'
 const retryCount = z.number().int().min(0).max(5)
@@ -236,24 +201,19 @@ export function apply(ctx, config = {}) {
 }
 
 async function registerCommands(ctx, limits) {
-  const ready = Promise.all([
-    ctx.sessionProjections.register(recoveryProjection),
-    ctx.sessionProjections.register(retryProjection(limits.retries)),
-    ctx.sessionProjections.register(workProjection),
-  ])
+  const ready = ctx.sessionProjections.register(retryProjection(limits.retries))
   const retryLimit = (session, retryMode) => retryMode.stateOf(session).limit ?? limits.retries
   const active = new Map()
   const shutdown = new AbortController()
   ctx.effect(() => ctx.commands.register({
     definitionId: 'local.dsh.korea.recovery',
     name: 'recovery',
-    description: '이 대화의 초안 또는 일반 작업 자동 복구 설정',
-    input: { hint: 'on 초안 · work 일반 작업 · off 끄기 · retries 0~5 · status 확인' },
+    description: '자동 복구 재시도 한도 확인 및 변경',
+    input: { hint: 'retries 0~5 · retries default · status 확인' },
     async handler({ agent, rawInput, signal }) {
-      const [mode, retryMode, work] = await ready
+      const retryMode = await ready
       const session = agent.session
       const action = rawInput.trim().toLowerCase()
-      const state = mode.stateOf(session)
       const pick = /^retries\s+([0-5]|default)$/u.exec(action)
       if (pick) {
         const limit = pick[1] === 'default' ? null : Number(pick[1])
@@ -264,32 +224,13 @@ async function registerCommands(ctx, limits) {
         }
         return { kind: 'success', text: '이 대화의 재시도 한도 ' + retryLimit(session, retryMode) + '회 · 최초 요청 제외' }
       }
-      if (!['', 'status', 'on', 'off', 'work'].includes(action)) {
-        return { kind: 'error', text: '/recovery on · work · off · status · retries 0~5 · retries default' }
+      if (!['', 'status'].includes(action)) {
+        return { kind: 'error', text: '/recovery status · retries 0~5 · retries default' }
       }
-      const prior = work.stateOf(session).directory
-      const read = !action || action === 'status'
-      const enabled = read ? state.enabled : action === 'on'
-      let directory = read ? prior : null
-      if (action === 'work') {
-        directory = workDirectoryKey(ctx, session)
-        if (!directory) return { kind: 'error', text: '현재 작업 공간에서 일반 작업 자동 복구를 사용할 수 없어요. 기존 설정을 유지했어요.' }
+      return {
+        kind: 'success',
+        text: '도구 호출 JSON 오류 자동 복구가 항상 켜져 있습니다. 재시도 한도 ' + retryLimit(session, retryMode) + '회.',
       }
-      if (state.enabled !== enabled || prior !== directory) {
-        if (active.has(session) || agent.status === 'running') {
-          return { kind: 'error', text: '작업이 끝난 후 설정을 변경하세요.' }
-        }
-        signal.throwIfAborted()
-        const data = { sessionId: session.id, enabled }
-        if (directory) data.directory = directory
-        appendPluginRecord(session, setting, data)
-      }
-      let status = '자동 복구 꺼짐 · 일반 에이전트 대화입니다.'
-      if (enabled) status = '자동 복구 켜짐 · 초안만 · 일반 입력은 현재 메시지로 초안을 만들며 도구를 실행하지 않습니다.'
-      if (directory) status = directory === workDirectoryKey(ctx, session)
-        ? '자동 복구 켜짐 · 일반 작업 · 기존 권한과 승인 설정을 유지하며 도구 실행 전 JSON 오류만 재시도합니다.'
-        : '일반 작업 자동 복구 보류 · 작업 공간을 확인할 수 없어요.'
-      return { kind: 'success', text: status + ' 재시도 한도 ' + retryLimit(session, retryMode) + '회.' }
     },
   }), 'korea-draft: session recovery')
   ctx.effect(() => ctx.commands.register({
@@ -298,12 +239,8 @@ async function registerCommands(ctx, limits) {
     description: '로컬 코드·문서 초안 작성 및 JSON 오류 자동 복구',
     input: { hint },
     async handler(invocation) {
-      const [mode, retryMode] = await ready
+      const retryMode = await ready
       const session = invocation.agent.session
-      if (/^auto(?:\s|$)/u.test(invocation.rawInput.trimStart())) {
-        if (!mode.stateOf(session).enabled) return { kind: 'error', text: '이 대화의 자동 복구 설정을 확인하세요.' }
-        if (invocation.agent.status === 'running') return { kind: 'error', text: '진행 중인 작업이 끝난 후 다시 보내세요.' }
-      }
       if (active.has(session)) return { kind: 'error', text: '이 대화에서 이미 초안을 작성 중입니다.' }
       const pending = draft(invocation, { ...limits, retries: retryLimit(session, retryMode) }, shutdown.signal).finally(() => active.delete(session))
       active.set(session, pending)
@@ -314,9 +251,6 @@ async function registerCommands(ctx, limits) {
     shutdown.abort()
     await Promise.allSettled(active.values())
   }, 'korea-draft: stop pending previews')
-  const [mode, retryMode, work] = await ready
-  installToolRecovery(ctx, session => ({
-    preview: mode.stateOf(session).enabled,
-    directory: work.stateOf(session).directory,
-  }), session => retryLimit(session, retryMode))
+  const retryMode = await ready
+  installToolRecovery(ctx, session => retryLimit(session, retryMode))
 }

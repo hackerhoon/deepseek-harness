@@ -17,10 +17,6 @@ export type { SessionListMetadata } from '@deepseek-ai/dsh-session-query/types'
 
 declare module '@deepseek-ai/dsh-session-projection/types' {
   interface SessionProjectionMap {
-    /** Present only with the Korean companion's per-Session text preview plugin. */
-    draftRecovery: boolean
-    /** Ordinary prompts with pre-delivery tool recovery on the selected local project. */
-    workRecovery: boolean
     /** Number of extra attempts permitted for this session. */
     draftRetryLimit: number
     /** Eligible latest failed turn/end for an empty prompt, or null. */

@@ -26,7 +26,7 @@ const prefix = frame({ reasoning_content: 'sample' })
 const done = frame({ content: 'done' }, 'stop')
 const four = [calls('a', 'b', 'c', 'd'), frame({}, 'tool_calls')]
 
-async function exercise(t, responses, { enabled = true, external = false, work = false, restricted = false, replaced = false, retries = 2, selected } = {}) {
+async function exercise(t, responses, { external = false, restricted = false, retries = 2, selected } = {}) {
   const temp = await mkdtemp(join(tmpdir(), 'dsh-omlx-retry-'))
   const previous = process.env.HOME
   const oldKey = process.env.DSH_RETRY_FIXTURE
@@ -57,10 +57,6 @@ async function exercise(t, responses, { enabled = true, external = false, work =
     assert.equal(String(input), 'http://127.0.0.1:8000/v1/chat/completions')
     const records = responses[requests.length] ?? [done]
     requests.push(JSON.parse(init.body))
-    if (replaced && requests.length === 1) {
-      await rename(cwd, cwd + '-old')
-      await mkdir(cwd)
-    }
     const output = records.map(record => 'data: ' + JSON.stringify(record) + '\n\n').join('') + 'data: [DONE]\n\n'
     return new Response(output, { headers: { 'content-type': 'text/event-stream' } })
   })
@@ -79,21 +75,9 @@ async function exercise(t, responses, { enabled = true, external = false, work =
     async execute() { executions.push(1); return [{ type: 'text', text: 'row counted' }] },
   })))
   const agent = await ctx.agentLoop.create('test-document', { provider: 'omlx', model: 'demo' }, { cwd })
-  if (enabled) {
-    const result = await (await ctx.commands.execute(agent, work ? '/recovery work' : '/recovery on', [], AbortSignal.timeout(5000))).result
-    assert.equal(result.kind, 'success')
-    const views = ctx.sessionProjections.getProjections(agent.session).values
-    assert.equal(views.workRecovery, work)
-    assert.equal(views.draftRecovery, !work)
-  }
   if (selected !== undefined) {
     const saved = await (await ctx.commands.execute(agent, '/recovery retries ' + selected, [], AbortSignal.timeout(5000))).result
     assert.equal(saved.kind, 'success')
-  }
-  if (work) {
-    const stale = await (await ctx.commands.execute(agent, '/draft auto stale', [], AbortSignal.timeout(5000))).result
-    assert.equal(stale.kind, 'error')
-    assert.equal(requests.length, 0)
   }
   agent.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Count four rows' }] }))
   await agent.whenIdle()
@@ -113,8 +97,8 @@ test('four completed rows stay in history while only the next generation is repe
   assert.deepEqual(r.attempts, [2])
 })
 
-test('a local external project can recover an agent response without repeating the four operations', async t => {
-  const r = await exercise(t, [four, [prefix, invalid], [done]], { external: true, work: true })
+test('a local external project recovers automatically without any opt-in toggle', async t => {
+  const r = await exercise(t, [four, [prefix, invalid], [done]], { external: true })
   assert.equal(r.end.kind, 'completed', JSON.stringify(r.end))
   assert.equal(r.executions, 4)
   assert.equal(r.calls, 4)
@@ -124,7 +108,7 @@ test('a local external project can recover an agent response without repeating t
 })
 
 test('a local external project recovers even if a legacy recovery-exclusions file exists', async t => {
-  const r = await exercise(t, [four, [prefix, invalid], [done]], { external: true, work: true, restricted: true })
+  const r = await exercise(t, [four, [prefix, invalid], [done]], { external: true, restricted: true })
   assert.equal(r.end.kind, 'completed', JSON.stringify(r.end))
   assert.equal(r.executions, 4)
   assert.equal(r.calls, 4)
@@ -136,7 +120,7 @@ test('a local external project recovers even if a legacy recovery-exclusions fil
 test('a local external project stops when a retry asks for a previous operation', async t => {
   const repeated = calls('a')
   repeated.choices[0].delta.tool_calls[0].id = 'new-id'
-  const r = await exercise(t, [four, [invalid], [repeated, frame({}, 'tool_calls')]], { external: true, work: true })
+  const r = await exercise(t, [four, [invalid], [repeated, frame({}, 'tool_calls')]], { external: true })
   assert.equal(r.end.error?.code, 'OMLX_DUPLICATE_TOOL_CALL')
   assert.equal(r.executions, 4)
   assert.equal(r.calls, 4)
@@ -150,12 +134,9 @@ test('a retry that repeats a completed operation is rejected before dispatch', a
 })
 
 for (const [label, sequence, settings, expected, count] of [
-  ['disabled', [[invalid]], { enabled: false }, 'OMLX_INVALID_TOOL_CALL', 1],
-  ['replaced directory', [[invalid]], { external: true, work: true, replaced: true }, 'OMLX_INVALID_TOOL_CALL', 1],
-  ['external partial delivery', [[calls('a'), invalid]], { external: true, work: true }, 'OMLX_PARTIAL_TOOL_CALL', 1],
-  ['external one retry', [[invalid], [invalid]], { external: true, work: true, selected: 1 }, 'OMLX_INVALID_TOOL_CALL', 2],
-  ['external retries disabled', [[invalid]], { external: true, work: true, selected: 0 }, 'OMLX_INVALID_TOOL_CALL', 1],
-  ['external project without explicit opt-in', [[invalid]], { external: true }, 'OMLX_INVALID_TOOL_CALL', 1],
+  ['external partial delivery', [[calls('a'), invalid]], { external: true }, 'OMLX_PARTIAL_TOOL_CALL', 1],
+  ['external one retry', [[invalid], [invalid]], { external: true, selected: 1 }, 'OMLX_INVALID_TOOL_CALL', 2],
+  ['external retries disabled', [[invalid]], { external: true, selected: 0 }, 'OMLX_INVALID_TOOL_CALL', 1],
   ['partial delivery', [[calls('a'), invalid]], {}, 'OMLX_PARTIAL_TOOL_CALL', 1],
   ['text already delivered', [[frame({ content: 'note' }), invalid]], {}, 'OMLX_PARTIAL_TOOL_CALL', 1],
   ['unknown error', [[error('different')]], {}, 'PI_AI_ERROR', 1],

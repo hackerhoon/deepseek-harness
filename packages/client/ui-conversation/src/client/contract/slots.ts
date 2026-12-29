@@ -698,8 +698,6 @@ export interface ComposerBarInjected {
   /** Restart one failed file upload; absent without a session. */
   retryFileUpload: ((id: DraftAttachmentId) => void) | undefined
   toggleCommandMenu: ((selection: EditSelection) => void) | undefined
-  /** Persist the per-Session recovery toggle or retry count without touching the editor. */
-  setRecovery?: (setting: boolean | number | 'work') => Promise<void>
   stop: (() => void) | undefined
   /**
    * Submit empty input to retry the displayed failed generation.

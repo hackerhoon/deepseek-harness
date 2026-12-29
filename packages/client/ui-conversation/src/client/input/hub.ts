@@ -354,30 +354,6 @@ export class InputHub implements SessionInputResolver {
   }
 
   /**
-   * Change only the bound Session, even if the user navigates before the reply.
-   * @param sessionId - Session whose recovery settings should change.
-   * @param setting - Preview toggle, general work mode, or number of extra attempts.
-   */
-  async setRecovery(sessionId: SessionId, setting: boolean | number | 'work'): Promise<void> {
-    const binding = this.sessions().binding(sessionId)
-    if (binding === undefined) return
-    let command = setting ? '/recovery on' : '/recovery off'
-    if (setting === 'work') command = '/recovery work'
-    if (typeof setting === 'number') command = '/recovery retries ' + setting
-    const outcome = await this.previewCommand(binding.session, command)
-    if (outcome.kind === 'error' && this.sessions().binding(sessionId) === binding) {
-      this.shellFor(binding).notify('error', outcome.text ?? this.t('recovery.error'))
-    }
-  }
-
-  private async previewCommand(session: SessionFace, line: string, signal?: AbortSignal): Promise<SubmitOutcome> {
-    const reply = await session.command(line, signal)
-    if (!reply.ok || !reply.value.matched) return { kind: 'error', text: this.t('recovery.error') }
-    // Successful command text already has one durable conversation card.
-    return reply.value.failure === undefined ? { kind: 'success' } : { kind: 'error', text: reply.value.failure }
-  }
-
-  /**
    * Default sink: prompt while the composer holds the sent draft. The session
    * is always a real host entity (materialized when its workspace was picked),
    * so there is exactly one path; a refused or failed prompt is an ordinary
@@ -391,12 +367,6 @@ export class InputHub implements SessionInputResolver {
     signal: AbortSignal,
     accept: () => void,
   ): Promise<SubmitOutcome> {
-    if (session.projections.faceOf('draftRecovery').getSnapshot() === true && session.getSnapshot().subagent == null) {
-      if (attachmentIds.length || !text.trim() || text.trimStart().startsWith('/')) {
-        return Promise.resolve({ kind: 'error', text: this.t('recovery.textOnly') })
-      }
-      return this.previewCommand(session, '/draft auto ' + text, signal)
-    }
     if (text === '' && attachmentIds.length === 0) {
       return session.prompt([], mode, signal).then(result => result.ok ? { kind: 'success' } : { kind: 'error' })
     }

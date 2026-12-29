@@ -1,29 +1,6 @@
-import { homedir } from 'node:os'
-import { isAbsolute, join, sep } from 'node:path'
-import { realpathSync, statSync } from 'node:fs'
-import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 
 const jsonFailures = new Set(['OMLX_INVALID_TOOL_CALL', 'OMLX_INCOMPLETE_TOOL_CALL'])
-
-/** Bind a local opt-in to a single project, including its filesystem identity. */
-export function workDirectoryKey(ctx, session, legacy = false) {
-  const files = ctx.get('workingDirectory')
-  if (!files || files.host(session) || session.header.origin === 'subagent' || session.header.delegationDepth > 0) return null
-  const current = files.get(session)
-  if (!current || !session.header.cwd || !isAbsolute(current) || !isAbsolute(session.header.cwd)) return null
-  try {
-    const path = realpathSync.native(current)
-    if (path === sep || path !== realpathSync.native(session.header.cwd)) return null
-    if (legacy && path !== realpathSync.native(join(homedir(), 'Documents', 'deepseek-harness', 'default-workspace'))) return null
-    const stat = statSync(path, { bigint: true })
-    if (!stat.isDirectory()) return null
-    return createHash('sha256').update(JSON.stringify([path, String(stat.dev), String(stat.ino)])).digest('hex')
-  } catch (_unavailable) {
-    // Missing, inaccessible or ambiguous workspace state must not authorize a retry.
-    return null
-  }
-}
 
 function errorFinish(code, message) {
   return { type: 'finish', reason: { kind: 'error', failure: { code, message } } }
@@ -43,7 +20,7 @@ function replayed(block, previous) {
 
 // Only the agent loop can retry the outstanding request. This middleware never
 // sends a prompt, dispatches a tool, or reconstructs a command from prior text.
-export function installToolRecovery(ctx, selection, retryLimit) {
+export function installToolRecovery(ctx, retryLimit) {
   const pending = new WeakMap()
   ctx.on('llm/stream', async function* (request, next) {
     const upstream = next()
@@ -53,30 +30,19 @@ export function installToolRecovery(ctx, selection, retryLimit) {
       yield* upstream
       return
     }
-    const { preview, directory } = selection(session)
     const current = pending.get(session)
-    if (!current && !preview && !directory) {
-      yield* upstream
-      return
-    }
-    const key = workDirectoryKey(ctx, session, preview)
-    const eligible = key !== null && (preview || key === directory)
     let guard
     if (current) {
       pending.delete(session)
       const events = session.snapshotEvents()
       const step = events.findLast(e => e.type === 'step/start')
       if (step?.seq === current.step) {
-        if (!eligible || current.key !== key || current.signal !== request.signal || current.model !== request.model) {
-          yield errorFinish('OMLX_RETRY_CHANGED', '작업 공간이나 모델이 변경돼 복구를 중단했어요.')
+        if (current.signal !== request.signal || current.model !== request.model) {
+          yield errorFinish('OMLX_RETRY_CHANGED', '모델이 변경돼 복구를 중단했어요.')
           return
         }
         guard = current
       }
-    }
-    if (!preview && !directory) {
-      yield* upstream
-      return
     }
     let seen = false
     let duplicate = false
@@ -103,8 +69,8 @@ export function installToolRecovery(ctx, selection, retryLimit) {
         yield chunk
         return
       }
-      if (seen || !eligible || key !== workDirectoryKey(ctx, session, preview)) {
-        yield errorFinish(code, message + (seen ? ' 이미 전달된 응답이 있어 중단했어요.' : ' 이 작업 공간에는 도구 복구가 적용되지 않았어요.'))
+      if (seen) {
+        yield errorFinish(code, message + ' 이미 전달된 응답이 있어 중단했어요.')
         return
       }
       const events = session.snapshotEvents()
@@ -121,7 +87,7 @@ export function installToolRecovery(ctx, selection, retryLimit) {
         return
       }
       const calls = events.filter(e => e.type === 'tool/call' && e.data.turn === step.data.turn).map(e => e.data)
-      pending.set(session, { key, signal: request.signal, step: step.seq, model: request.model, calls })
+      pending.set(session, { signal: request.signal, step: step.seq, model: request.model, calls })
       // The installed normal retry policy owns delay, cancellation and llm/retry records.
       yield errorFinish('INVALID_TOOL_ARGUMENTS', message + ' 이 단계에서 도구 호출을 전달하지 않았어요.')
       return
