@@ -14,6 +14,7 @@ import { graphFromRoster } from '@deepseek-ai/dsh-client-test-runtime/src/assemb
 import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { LOCALE_SETTINGS_NAMESPACE, LocaleSettingsSchema } from '@deepseek-ai/dsh-client-locale/src/locale-settings.ts'
 import { inject } from '../src/client/index.ts'
+import { COMPACTION_SETTINGS_NS } from '../src/client/compaction-settings.ts'
 import type { DeveloperToolsRowInjected } from '../src/client/DeveloperToolsRow.tsx'
 import { HostReleasePrompt, type HostReleasePromptInjected } from '../src/client/HostReleasePrompt.tsx'
 import { CloseLabel, HeaderContent, TriggerContent } from '../src/client/chrome.tsx'
@@ -429,4 +430,52 @@ describe('ui-settings-general apply', () => {
     await c.flush()
     expect(overlay()).toBeUndefined()
   })
+
+  it('registers the auto compaction row while the host serves compaction-settings', async ({ mock, start }) => {
+    const compactionView: SettingsNamespaceView = {
+      ns: COMPACTION_SETTINGS_NS,
+      schema: {
+        type: 'object',
+        dict: {
+          auto: { type: 'boolean', meta: { default: true } },
+          triggerMode: { type: 'union', list: [{ type: 'const', value: 'ratio' }, { type: 'const', value: 'tokens' }], meta: { default: 'ratio' } },
+          thresholdRatio: { type: 'number', meta: { default: 0.8, min: 0.1, max: 0.95 } },
+          thresholdTokens: { type: 'number', meta: { default: 128_000, min: 4096, step: 1 } },
+        },
+        meta: {},
+      },
+      value: { auto: true, triggerMode: 'ratio', thresholdRatio: 0.8, thresholdTokens: 128_000 },
+      autoGenerate: false,
+      applies: 'live',
+      secrets: [],
+      revision: 0,
+    }
+    mock.remote.settings.describe.mockResolvedValue(ok({
+      writable: true,
+      hasDocument: false,
+      namespaces: [localeView('zh'), compactionView],
+    }))
+    const c = await start()
+    await c.ctx.configForms.describe().ensure()
+
+    const row = c.ctx.slots.entries('settings.general.group.display.item')
+      .find(entry => entry.options.id === 'auto-compaction')
+    expect(row).toBeDefined()
+    expect(row!.options.order).toBe(20)
+
+    const face = row!.inject!()
+    const setThresholdRatio = face.setThresholdRatio
+    if (typeof setThresholdRatio !== 'function') throw new TypeError('auto-compaction inject face missing setThresholdRatio')
+    mock.remote.settings.mutate.mockResolvedValueOnce(ok({
+      ...compactionView,
+      value: { auto: true, triggerMode: 'ratio', thresholdRatio: 0.7, thresholdTokens: 128_000 },
+      revision: 1,
+    }))
+    expect(await (setThresholdRatio as (ratio: number) => Promise<boolean>)(0.7)).toBe(true)
+    expect(mock.remote.settings.mutate).toHaveBeenCalledWith(
+      COMPACTION_SETTINGS_NS,
+      [{ op: 'set', path: ['thresholdRatio'], value: 0.7 }],
+      0,
+    )
+  }, COLD_BOOT_TIMEOUT_MS)
 })

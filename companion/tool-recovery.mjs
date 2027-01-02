@@ -6,6 +6,25 @@ function errorFinish(code, message) {
   return { type: 'finish', reason: { kind: 'error', failure: { code, message } } }
 }
 
+function retryHint(code, attempt, tools) {
+  const onlyRunCode = Array.isArray(tools) && tools.length === 1 && tools[0]?.name === 'run_code'
+  const cause = code === 'OMLX_INCOMPLETE_TOOL_CALL'
+    ? 'was truncated before completing valid JSON arguments'
+    : 'failed JSON parsing due to malformed or unescaped quotes inside the JSON string (for example `offset":` or `limit":` inside `run_code`)'
+  const guidance = attempt >= 2
+    ? (onlyRunCode
+      ? 'This failed repeatedly. Keep `run_code` minimal: make only ONE `tools.*` call per `run_code` invocation (avoid `Promise.all` with multiple calls) and use single quotes `\'...\'` for every JS string so no `\\"` escaping is needed.'
+      : 'This failed repeatedly. Avoid packing multiple calls into a large `run_code` string; call direct tools (such as `read`, `grep`, `glob`) with simple flat JSON arguments, or keep `run_code` minimal with a single call using single-quoted JS strings.')
+    : 'Regenerate with strictly valid JSON: never emit unescaped `"` inside string values (never write `offset":` or `limit":`), use single quotes `\'...\'` for all strings inside JavaScript/TypeScript code, and keep each `run_code` block short.'
+  return {
+    role: 'user',
+    content: [{
+      type: 'text',
+      text: `[Automatic recovery] Your previous tool call ${cause}. ${guidance} Do not repeat any tool call that already succeeded earlier in this turn.`,
+    }],
+  }
+}
+
 function replayed(block, previous) {
   if (!block.id || !block.name) return true
   try {
@@ -20,14 +39,20 @@ function replayed(block, previous) {
 
 // Only the agent loop can retry the outstanding request. This middleware never
 // sends a prompt, dispatches a tool, or reconstructs a command from prior text.
+// On retries it appends a transient end-of-context formatting hint without
+// mutating session history, keeping the cached KV prefix intact.
 export function installToolRecovery(ctx, retryLimit) {
   const pending = new WeakMap()
+  const hinted = new WeakSet()
   ctx.on('llm/stream', async function* (request, next) {
-    const upstream = next()
+    if (hinted.has(request)) {
+      yield* next()
+      return
+    }
     const session = request.provider === 'omlx' && request.sessionId && request.purpose === undefined
       ? ctx.get('sessions')?.get(request.sessionId) : undefined
     if (!session || !request.signal || !request.tools?.length) {
-      yield* upstream
+      yield* next()
       return
     }
     const current = pending.get(session)
@@ -44,11 +69,24 @@ export function installToolRecovery(ctx, retryLimit) {
         guard = current
       }
     }
+    let upstream
+    if (guard && Array.isArray(request.messages)) {
+      const runtime = this ?? ctx.get('llm')
+      const retryRequest = {
+        ...request,
+        messages: [...request.messages, retryHint(guard.code, guard.attempt, request.tools)],
+      }
+      hinted.add(retryRequest)
+      upstream = runtime ? runtime.stream(retryRequest) : next()
+    } else {
+      upstream = next()
+    }
     let seen = false
     let duplicate = false
     for await (const chunk of upstream) {
-      if (chunk.type === 'block-start' && chunk.blockType !== 'reasoning' || chunk.type === 'text-delta'
-        || chunk.type === 'tool-call-delta' || chunk.type === 'block-end' && chunk.block.type !== 'reasoning') seen = true
+      if (chunk.type === 'tool-call-delta'
+        || (chunk.type === 'block-start' && chunk.blockType === 'tool-call')
+        || (chunk.type === 'block-end' && chunk.block.type === 'tool-call')) seen = true
       if (guard && chunk.type === 'block-end' && chunk.block.type === 'tool-call') {
         duplicate ||= replayed(chunk.block, guard.calls)
         guard.calls.push({ callId: chunk.block.id, name: chunk.block.name, arguments: chunk.block.arguments })
@@ -87,7 +125,14 @@ export function installToolRecovery(ctx, retryLimit) {
         return
       }
       const calls = events.filter(e => e.type === 'tool/call' && e.data.turn === step.data.turn).map(e => e.data)
-      pending.set(session, { signal: request.signal, step: step.seq, model: request.model, calls })
+      pending.set(session, {
+        signal: request.signal,
+        step: step.seq,
+        model: request.model,
+        calls,
+        code,
+        attempt: (guard?.attempt ?? 0) + 1,
+      })
       // The installed normal retry policy owns delay, cancellation and llm/retry records.
       yield errorFinish('INVALID_TOOL_ARGUMENTS', message + ' 이 단계에서 도구 호출을 전달하지 않았어요.')
       return

@@ -17,10 +17,12 @@ import type { Agent, ModelSelection, PreStepDecision } from '@deepseek-ai/dsh-ag
 import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 // Type-only: makes the optional sibling service available to `ctx.get()`.
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
+import type { ResolvedCompactionSettings } from './settings.ts'
 import { answeredRouteProjectionDefinition } from './answered-route.ts'
 import type { AnsweredRoute } from './answered-route.ts'
 import {
   resolveCompactSpec,
+  resolveCompactSpecWithSettings,
   resolveConfig,
   resolveTargetPolicy,
   TargetPressureConfigError,
@@ -157,6 +159,7 @@ export class BasicCompactionEngine extends CompactionEngine {
   private readonly warnedPressureConfigTargets = new Set<string>()
   private readonly overflowRetries = new WeakMap<Agent, number>()
   private readonly overflowAgents = new WeakMap<Session, Agent>()
+  private lastSettingsKey = ''
   /** Registered at construction; `summarize()` awaits it, so no read precedes readiness. */
   private readonly answeredRoute: Promise<ProjectionHandle<AnsweredRoute>>
 
@@ -164,7 +167,26 @@ export class BasicCompactionEngine extends CompactionEngine {
     super(ctx)
     this.config = resolveConfig(config)
     this.answeredRoute = this.ctx.sessionProjections.register(answeredRouteProjectionDefinition)
-    if (this.config.auto) this._registerAutomaticCompaction()
+    this._registerAutomaticCompaction()
+  }
+
+  /** Sample optional host-owned live compaction settings and clear stale warnings on change. */
+  private liveSettings(): ResolvedCompactionSettings | undefined {
+    const service = this.ctx.get('compactionSettings')
+    if (service === undefined) return undefined
+    const current = service.current()
+    const key = `${String(current.auto)}:${current.triggerMode}:${String(current.thresholdRatio)}:${String(current.thresholdTokens)}`
+    if (key !== this.lastSettingsKey) {
+      this.lastSettingsKey = key
+      this.warnedPressureConfigTargets.clear()
+    }
+    return current
+  }
+
+  /** Whether automatic compaction listeners should act for the current step or error. */
+  private isAutoEnabled(): boolean {
+    const settings = this.liveSettings()
+    return settings === undefined ? this.config.auto : settings.auto
   }
 
   /** Fail plugin activation when the answered-route projection cannot register. */
@@ -189,10 +211,10 @@ export class BasicCompactionEngine extends CompactionEngine {
     }
 
     ctx.on('agent/pre-step', async (
-      { agent, signal, modelSelection },
+      { agent, messages, signal, modelSelection },
       next,
     ): Promise<PreStepDecision> => {
-      if (signal.aborted) return next()
+      if (signal.aborted || !this.isAutoEnabled()) return next()
       const switched = switchedHeader(agent.session.requestHeader(), modelSelection)
       if (switched !== undefined) {
         // The step's route is fixed here, and the claimed input is still
@@ -213,8 +235,13 @@ export class BasicCompactionEngine extends CompactionEngine {
         }
         return next()
       }
+      const incomingTokens = this.liveSettings() === undefined
+        ? 0
+        : messages.reduce((sum, message) => sum + this.ctx.tokenMeter.estimateMessage(message), 0)
       try {
-        const result = await this.compactIfNeeded(agent, 'pressure', signal)
+        const result = incomingTokens > 0
+          ? await this.compactStepPressureWithIncoming(agent, signal, incomingTokens)
+          : await this.compactIfNeeded(agent, 'pressure', signal)
         if (result !== null) logResult(result, 'step pressure')
       } catch (error: unknown) {
         if (error instanceof TargetPressureConfigError) {
@@ -241,7 +268,7 @@ export class BasicCompactionEngine extends CompactionEngine {
       { agent, failure, signal },
       next,
     ) => {
-      if (failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE || signal.aborted) return next()
+      if (failure.code !== CONTEXT_WINDOW_EXCEEDED_CODE || signal.aborted || !this.isAutoEnabled()) return next()
       this.overflowAgents.set(agent.session, agent)
       const target = routedTarget(agent.session)
       if (target === undefined) return next()
@@ -303,9 +330,17 @@ export class BasicCompactionEngine extends CompactionEngine {
     signal?: AbortSignal,
   ): Promise<SummaryResult> {
     const target = conversationTarget(agent, (await this.answeredRoute).stateOf(agent.session))
-    const config = target === undefined
+    const resolved = target === undefined
       ? this.config
       : resolveTargetPolicy(this.config, target)
+    let maxTokens = resolved.maxTokens
+    if (this.liveSettings() !== undefined && target !== undefined && resolved.summarizationProvider.length === 0) {
+      const contextWindow = agent.session.requestContext()?.contextWindow
+      if (contextWindow !== undefined && contextWindow > 0 && maxTokens >= contextWindow) {
+        maxTokens = Math.max(1, Math.floor(contextWindow * 0.25))
+      }
+    }
+    const config = maxTokens === resolved.maxTokens ? resolved : { ...resolved, maxTokens }
     return summarizeWithLlm(this.ctx, config, input, agent, target, signal)
   }
 
@@ -342,12 +377,24 @@ export class BasicCompactionEngine extends CompactionEngine {
     }
   }
 
+  /** Pressure check accounting for claimed messages about to enter the surface. */
+  private async compactStepPressureWithIncoming(
+    agent: Agent,
+    signal: AbortSignal,
+    incomingTokens: number,
+  ): Promise<CompactionResult | null> {
+    const header = agent.session.requestHeader()
+    if (header === undefined || routedTarget(agent.session) === undefined) return null
+    return this.compactPressure(agent, header, signal, false, incomingTokens)
+  }
+
   /** Price the proposed header; switch checks require history below its threshold. */
   private async compactPressure(
     agent: Agent,
     header: EpochHeader,
     signal: AbortSignal,
     requireBelowThreshold: boolean,
+    incomingTokens = 0,
   ): Promise<CompactionResult | null> {
     const target = header.config
     const policy = resolveTargetPolicy(this.config, target)
@@ -364,12 +411,12 @@ export class BasicCompactionEngine extends CompactionEngine {
         + 'configure contextWindow on that adapter model',
       )
     }
-    const spec = resolveCompactSpec(
-      policy,
-      info.context.contextWindow,
-      reservedCompletionTokens(header, info.defaultMaxTokens),
-    )
-    if (measurement.totalTokens < spec.thresholdTokens) return null
+    const reserved = reservedCompletionTokens(header, info.defaultMaxTokens)
+    const live = this.liveSettings()
+    const spec = live === undefined
+      ? resolveCompactSpec(policy, info.context.contextWindow, reserved)
+      : resolveCompactSpecWithSettings(policy, info.context.contextWindow, reserved, live)
+    if (measurement.totalTokens + incomingTokens < spec.thresholdTokens) return null
 
     // Once pressure qualifies, land the model-free pass before choosing a
     // summary range, then remeasure through the singleton replay fold.
@@ -377,7 +424,7 @@ export class BasicCompactionEngine extends CompactionEngine {
       prune.pruneSession(agent.session)
       measurement = meter.measure(agent.session, header)
     }
-    if (measurement.totalTokens < spec.thresholdTokens) return null
+    if (measurement.totalTokens + incomingTokens < spec.thresholdTokens) return null
 
     let result: CompactionResult | null = null
     for (let attempt = 0; attempt <= spec.compactionRetries; attempt += 1) {
@@ -386,17 +433,18 @@ export class BasicCompactionEngine extends CompactionEngine {
         if (result === null && !requireBelowThreshold) return null
         throw new Error(
           'no safe compaction range can reduce context below threshold '
-          + `(${measurement.totalTokens} estimated tokens >= threshold ${spec.thresholdTokens})`,
+          + `(${measurement.totalTokens + incomingTokens} estimated tokens >= threshold ${spec.thresholdTokens})`,
         )
       }
       result = await this.compactRegion(range.start, range.end, agent, signal)
       measurement = meter.measure(agent.session, header)
-      if (measurement.totalTokens < spec.thresholdTokens) return result
+      if (measurement.totalTokens + incomingTokens < spec.thresholdTokens) return result
+      if (!requireBelowThreshold && incomingTokens >= spec.thresholdTokens) return result
     }
 
     throw new Error(
       `compaction still above threshold after ${spec.compactionRetries + 1} compaction attempts `
-      + `(${measurement.totalTokens} estimated tokens >= threshold ${spec.thresholdTokens})`,
+      + `(${measurement.totalTokens + incomingTokens} estimated tokens >= threshold ${spec.thresholdTokens})`,
     )
   }
 

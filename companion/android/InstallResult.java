@@ -20,5 +20,6 @@ public final class InstallResult extends BroadcastReceiver {
         }
         prefs.edit().remove("session").apply();
         if(active!=null)active.finished(status==PackageInstaller.STATUS_SUCCESS);
+        else prefs.edit().putInt("lastStatus",status).apply();
     }
 }

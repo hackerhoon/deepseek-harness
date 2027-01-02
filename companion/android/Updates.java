@@ -21,7 +21,7 @@ final class Updates {
     private final SharedPreferences prefs;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private volatile boolean foreground;
-    private boolean busy, waitingPermission, pending;
+    private boolean busy, installing, waitingPermission, pending;
     private Release ready;
     private ReleaseEvents events;
     private int epoch, announced;
@@ -40,7 +40,7 @@ final class Updates {
         }
         catch(PackageManager.NameNotFoundException ex){throw new IllegalStateException(ex);}
         if(!version.equals(prefs.getString("installed",""))){
-            prefs.edit().putString("installed",version).remove("session").remove("deferred").apply();
+            prefs.edit().putString("installed",version).remove("session").remove("deferred").remove("lastStatus").apply();
             apk.delete();
         }
     }
@@ -90,7 +90,14 @@ final class Updates {
         foreground=true;
         if(ready!=null)a.announce(ready.name);
         InstallResult.screen=new WeakReference<>(this);
-        if(busy && prefs.contains("session") && a.getPackageManager().getPackageInstaller().getSessionInfo(prefs.getInt("session",-1))==null){
+        if(prefs.contains("lastStatus")){
+            int status=prefs.getInt("lastStatus",PackageInstaller.STATUS_FAILURE);
+            prefs.edit().remove("lastStatus").apply();
+            installing=false;
+            finished(status==PackageInstaller.STATUS_SUCCESS);
+        }else if(installing && (!prefs.contains("session") || a.getPackageManager().getPackageInstaller().getSessionInfo(prefs.getInt("session",-1))==null)){
+            prefs.edit().remove("session").apply();installing=false;busy=false;
+        }else if(busy && prefs.contains("session") && a.getPackageManager().getPackageInstaller().getSessionInfo(prefs.getInt("session",-1))==null){
             prefs.edit().remove("session").apply();busy=false;
         }
         if(waitingPermission){
@@ -201,7 +208,7 @@ final class Updates {
         if(ready==null || !foreground || (prompt!=null&&prompt.isShowing()))return;
         Release choice=ready;
         prompt=new AlertDialog.Builder(a).setTitle("DSH 한국어 "+ready.name)
-            .setMessage("새 버전을 내려받았습니다. 설치하면 앱이 닫힐 수 있습니다. 작성 중인 내용을 먼저 저장하세요."+
+            .setMessage("기존 DSH 한국어 앱을 유지한 채 새 버전으로 업데이트합니다. 설치하면 앱이 잠시 닫힐 수 있으므로 작성 중인 내용을 먼저 저장하세요."+
                 (allowed()?"":"\n\nAndroid에서 이 앱의 설치 권한을 허용한 뒤 돌아오세요."))
             .setNegativeButton("나중에",(d,w)->snooze()).setOnCancelListener(d->snooze())
             .setPositiveButton(allowed()?"업데이트":"설정 열기",(d,w)->{if(ready!=choice){offer();return;}if(allowed())install();else permission();}).show();
@@ -221,6 +228,8 @@ final class Updates {
         if(ready==null || !foreground || !allowed())return;
         Release r=ready;
         busy=true;
+        installing=true;
+        prefs.edit().remove("lastStatus").apply();
         toast("DSH 한국어 "+r.name+" 업데이트 중");
         io.execute(()->{
             PackageInstaller pi=a.getPackageManager().getPackageInstaller();
@@ -259,10 +268,11 @@ final class Updates {
         try{a.startActivity(intent);return true;}catch(RuntimeException e){return false;}
     }
     void finished(boolean ok){
+        installing=false;
         busy=false;
         if(ok){apk.delete();ready=null;a.announce(null);}
         else snooze();
-        toast(ok?"업데이트를 완료했습니다.":"설치를 완료하지 않아 기존 버전을 유지합니다.");
+        toast(ok?"기존 앱을 최신 버전으로 업데이트했습니다.":"설치를 완료하지 않아 기존 버전을 유지합니다.");
     }
     private void toast(String s){if(foreground)Toast.makeText(a,s,Toast.LENGTH_LONG).show();}
 }

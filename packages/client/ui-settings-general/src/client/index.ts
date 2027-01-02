@@ -45,6 +45,12 @@ import { GeneralSection, type GeneralSectionInjected } from './GeneralSection.ts
 import { SettingsSectionView } from './SettingsSectionView.tsx'
 import { GeneralGroup, DisplayGroup, InteractionGroup, NotificationsGroup, DataGroup, UpdatesGroup } from './GeneralGroup.tsx'
 import { CurrentVersionRow, type CurrentVersionRowInjected } from './CurrentVersionRow.tsx'
+import { AutoCompactionRow, type AutoCompactionRowInjected } from './AutoCompactionRow.tsx'
+import {
+  COMPACTION_SETTINGS_NS,
+  type CompactionSettingsValue,
+  type CompactionTriggerMode,
+} from './compaction-settings.ts'
 import { DeveloperToolsRow, type DeveloperToolsRowInjected } from './DeveloperToolsRow.tsx'
 import { SettingsDocumentAction } from './SettingsDocumentAction.tsx'
 import type { SettingsDocumentActionInjected } from './SettingsDocumentAction.tsx'
@@ -58,6 +64,8 @@ export type {
 export type {
   GeneralSectionComponentProps,
 } from './GeneralSection.tsx'
+export type { AutoCompactionRowInjected, AutoCompactionRowProps } from './AutoCompactionRow.tsx'
+export type { CompactionSettingsValue, CompactionTriggerMode } from './compaction-settings.ts'
 export type { SettingsDocumentActionInjected, SettingsDocumentActionProps } from './SettingsDocumentAction.tsx'
 export type { SettingsDocumentState } from './settings-document-store.ts'
 export { SettingsDocumentStore } from './settings-document-store.ts'
@@ -101,6 +109,20 @@ export function apply(ctx: ClientContext): void {
       },
     }),
   }, DeveloperToolsRow))
+  const compactionForm = ctx.configForms.get<CompactionSettingsValue>(COMPACTION_SETTINGS_NS)
+  ctx.effect(() => ctx.configForms.whileServed([COMPACTION_SETTINGS_NS], () => ctx.slots.inject('settings.general.group.display.item', () => ctx.slots.register({
+    name: 'settings.general.group.display.item',
+    id: 'auto-compaction',
+    order: 20,
+    locale: NS,
+    inject: (): AutoCompactionRowInjected => ({
+      hooks: { compaction: compactionForm },
+      setAuto: enabled => compactionForm.set('auto', enabled),
+      setTriggerMode: (mode: CompactionTriggerMode) => compactionForm.set('triggerMode', mode),
+      setThresholdRatio: ratio => compactionForm.set('thresholdRatio', ratio),
+      setThresholdTokens: tokens => compactionForm.set('thresholdTokens', tokens),
+    }),
+  }, AutoCompactionRow))), 'ui-settings-general: auto compaction row')
   // Version information follows the core preferences; Desktop binds hidden 5-click channel unlock.
   const inactiveChannel = createSnapshotStore<DesktopChannelSnapshot>({ failed: false })
   let channel: DesktopChannelSource | undefined

@@ -12,6 +12,14 @@ DeepSeek Harness의 커뮤니티 한국어판입니다. Mac이 세션과 모델 
 
 입력창의 **추가 → 폴더 추가**에서 연결된 Mac의 폴더를 고르고 **추가**를 누르세요. 현재 작업 공간은 그대로 유지됩니다. 파일과 폴더를 함께 넣을 수 있으며, 폴더는 경로만 참조합니다. 선택한 폴더의 전체 경로는 메시지를 보낼 때 대화 기록에 남고 선택한 모델 제공자에게 전달될 수 있습니다. 보내기 전에 입력창에서 폴더 표시를 지우면 참조만 사라집니다.
 
+## 자동 컨텍스트 압축 설정
+
+**설정 → 일반 → 세션 환경 → 자동 컨텍스트 압축**에서 컨텍스트가 가득 차기 전에 이전 대화 기록을 자동으로 요약·압축할지 여부와 압축 구간을 선택할 수 있습니다.
+
+- **비율 (%)**: `50%`, `60%`, `70%`, `80%`, `90%` 프리셋이나 `10%–95%` 사이의 직접 입력값으로 현재 모델 컨텍스트 대비 압축 시점을 정합니다.
+- **토큰 수**: `32K`, `64K`, `128K`, `200K`, `400K` 프리셋이나 `4,096` 이상의 직접 입력값(예: `150K`, `1M`)으로 절대 토큰 기준을 정합니다. 모델의 컨텍스트 창이 설정값보다 작으면 해당 모델 한도의 95%에서 자동으로 압축합니다.
+- 변경 사항은 앱을 재시작하지 않고 다음 단계부터 모든 대화에 즉시 반영됩니다. 자동 압축을 꺼도 `/compact` 명령으로 언제든 수동 압축할 수 있습니다.
+
 ## Mac에 설치하기
 
 [최신 릴리즈](https://github.com/hackerhoon/deepseek-harness/releases/latest)에서 `DSH-Korea-macOS-arm64.zip`과 `SHA256SUMS.txt`를 받습니다. macOS 14 이상 Apple Silicon용 임시 서명 빌드입니다. Apple 공증을 받지 않았습니다. 출처와 체크섬을 확인한 후 압축을 풀고 앱을 응용 프로그램에 옮깁니다. 실행 중인 버전이 있다면 **작업이 끝난 뒤에만** 종료하고 교체하세요. Git과 Node.js를 따로 설치할 필요가 없습니다. ⌘U는 배포 페이지를 엽니다. 아래 공식 Git 병합 기능은 소스 기반 개인용 빌드에서 동작합니다.
@@ -51,15 +59,14 @@ Mac에는 Xcode 명령줄 도구, Homebrew의 OpenSSL 3, Python 3, OpenJDK 21, N
 저장소를 `~/deepseek-harness`에 둡니다. Mac에서 Tailscale을 연결한 다음 저장소 루트에서 실행합니다.
 
 ```sh
-export OUT="$HOME/Downloads/DSH-Korea"
-mkdir -p "$OUT"
 pnpm install --frozen-lockfile
 pnpm run build:artifacts
 bash companion/mac/build.sh
 bash companion/android/build.sh
 ```
 
-- 출력 폴더의 **DSH 한국어.app**을 응용 프로그램에 복사합니다. 실행기는 위 저장소에서 서버를 시작합니다. 저장소와 빌드 결과를 유지하세요. 개인 설정과 서명 자료는 `~/Library/Application Support/DSH Korea`에 있고 대화는 `~/.dsh`에 있습니다.
+- `bash companion/mac/build.sh`는 기본으로 `/Applications/DSH 한국어.app`을 직접 설치하거나 기존 앱을 제자리에서 원자적으로 업데이트합니다(별도 폴더에 새 앱을 만들지 않습니다). 실행기는 위 저장소에서 서버를 시작합니다. 저장소와 빌드 결과를 유지하세요. 개인 설정과 서명 자료는 `~/Library/Application Support/DSH Korea`에 있고 대화는 `~/.dsh`에 있습니다.
+- `bash companion/android/build.sh`는 최초 실행 시 개인용 앱(`local.dsh.korea`)을 빌드하고, 이후 다시 실행하거나 `--update`를 주면 기존 서명 키(`signing.p12`)와 패키지를 검증한 뒤 버전 코드와 표시 버전을 자동으로 올려 제자리 업데이트용 APK를 배포합니다. 공개용(`--public`)은 `local.dsh.korea.client` 패키지와 `DSH 한국어 (공개)` 이름으로 분리되어 개인용 앱과 혼동되지 않습니다.
 - 위 개인 설정 폴더의 `local.json`에 `model`로 로컬 oMLX 모델 ID를 지정합니다. `modelName`은 화면에 표시할 이름입니다. 제공자 설정은 로컬 포트 8000을 사용합니다.
 - Google Search를 사용하려면 `googleDirectory`에 별도로 설치한 호환 MCP 플러그인의 디렉터리를 지정합니다. 이 디렉터리에는 `.venv/bin/python`과 `server.py`가 있어야 하며 서버가 `gemini_web_search`를 제공해야 합니다. 이 저장소에는 검색 연결 코드만 포함됩니다. 검색을 사용하면 쿼리가 Google로 전송되며 해당 계정의 한도와 요금이 적용됩니다.
 - **플러그인 → Google Search**에서 실제 연결과 기본 검색 제공자를 확인할 수 있습니다. 개별 세션은 행의 휴지통 또는 대화 상단의 **세션 삭제**로 삭제합니다. 진행 중인 세션은 보호하고 로그는 `~/.dsh/sessions/.trash/`로 옮깁니다. 작업 공간 파일은 유지합니다.
@@ -70,9 +77,9 @@ bash companion/android/build.sh
 
 이 소스 버전에는 oMLX 자동 복구 모듈이 기본 내장되어 있습니다. 로컬 oMLX 모델이 설정된 Mac에서 한국어판 서버를 실행하면 별도의 토글이나 초안/일반 작업 전환 없이 모든 대화와 프로젝트에서 도구 호출 JSON 오류 자동 복구가 자동으로 동작합니다.
 
-- oMLX가 잘못되거나 불완전한 도구 JSON을 보고한 경우, 실행 전에 실패한 단계의 응답만 다시 요청합니다.
+- oMLX가 잘못되거나 불완전한 도구 JSON을 보고한 경우, 실행 전에 실패한 단계의 응답만 다시 요청합니다. 재시도 요청 끝에는 JSON 따옴표 이스케이프 교정 힌트를 일시적으로 덧붙여(세션 기록에는 저장하지 않음) 같은 실수 반복을 줄입니다.
 - 현재 단계에서 이미 답변이나 도구 호출이 전달됐거나 상태가 불확실하면 중단합니다. 복구 응답이 같은 턴에서 이미 처리한 도구 호출과 중복되어도 실행 전에 중단합니다.
-- 기본 재시도 한도는 2회이며 `/recovery retries 0~5`로 대화별 한도를 조정하거나 `/recovery retries default`로 기본값을 복원할 수 있습니다. `/recovery status`로 현재 한도를 확인합니다.
+- 기본 재시도 한도는 5회이며 `/recovery retries 0~5`로 대화별 한도를 조정하거나 `/recovery retries default`로 기본값을 복원할 수 있습니다. `/recovery status`로 현재 한도를 확인합니다.
 
 텍스트 초안만 따로 만들고 싶을 때는 `/draft` 명령을 직접 사용할 수 있습니다.
 
@@ -87,14 +94,15 @@ bash companion/android/build.sh
 
 앱을 열 때 확인하며 사용 중에는 새 배포 이벤트를 수신합니다. 백그라운드에서는 이벤트 연결을 닫습니다. 새 APK는 패키지, 버전, 크기, SHA-256 및 설치된 앱의 서명이 일치하는지 확인한 뒤 상단에 안내합니다. 설치 시 앱이 닫힐 수 있으므로 작업을 저장한 뒤 직접 업데이트를 누르세요. **더보기 → 설정 → 일반 → Android 앱 업데이트 → 업데이트 확인**에서 자동 확인과 다운로드를 끄거나 **지금 확인**을 누를 수 있습니다. 구버전에서 이 메뉴가 보이지 않으면 설치용 APK로 한 번 업데이트하세요.
 
-## 공식 Git의 변경 사항 적용
+## 공식 Git 및 기존 앱 제자리 업데이트
 
-[공식 저장소의 master 브랜치](https://github.com/deepseek-ai/deepseek-harness/tree/master)를 앱 시작 시 하루 한 번 확인합니다. **DSH 한국어 → 업데이트 확인** 또는 ⌘U로 언제든 확인할 수 있습니다.
+[공식 저장소의 master 브랜치](https://github.com/deepseek-ai/deepseek-harness/tree/master)와 로컬 Mac/Android 실행기 변경 사항을 앱 시작 시 하루 한 번 확인합니다. **DSH 한국어 → 업데이트 확인** 또는 ⌘U로 언제든 확인할 수 있습니다.
 
-1. 새 커밋과 변경 내역을 확인한 뒤 **검증하고 준비**를 누릅니다.
-2. 별도 폴더에 새 코드를 받아 `overlay-files.txt`에 명시한 한국어판 변경을 병합합니다. 의존성 설치, 빌드와 관련 테스트를 통과해야만 적용 대상으로 선택됩니다. 충돌이나 실패가 있으면 기존 버전이 유지됩니다.
-3. 현재 작업을 완료하고 ⌘Q로 종료한 뒤 앱을 다시 엽니다. Android에서는 앱을 다시 열면 Mac이 제공하는 새 화면과 기능을 사용합니다. Mac 실행기나 Android 앱 자체를 변경한 경우에는 별도 빌드와 설치가 필요합니다.
-4. 적용한 버전을 되돌리려면 **이전 버전으로 돌아가기**를 누르고 앱을 다시 엽니다. 이 동작은 코드 버전만 바꾸며 데이터 복구 기능은 없습니다.
+1. 변경 내역을 확인한 뒤 **검증하고 업데이트**를 누릅니다.
+2. 공식 Git에 새 커밋이 있으면 별도 폴더에 코드를 받아 `overlay-files.txt`에 명시한 한국어판 변경을 병합하고, 의존성 설치·빌드·테스트를 모두 통과한 경우에만 적용 대상으로 선택합니다. 충돌이나 실패가 있으면 기존 버전이 유지됩니다. 적용 후에는 현재 버전과 직전 롤백용 버전만 남기고 오래된 버전 폴더는 자동 정리합니다.
+3. Mac 실행기(`companion/mac/main.swift`, `build.sh`)나 Android 앱 소스가 바뀌었으면 새 앱을 따로 설치하지 않고 기존 `/Applications/DSH 한국어.app`을 제자리에서 교체하고, 기존 서명(`local.dsh.korea`) 그대로 버전만 올린 Android 업데이트 APK를 자동 배포합니다.
+4. 완료 창에서 **지금 재시작**을 누르거나 작업을 마친 뒤 앱을 다시 열면 기존 앱 그대로 새 버전이 적용됩니다. Android에서는 앱을 열면 상단 업데이트 알림에서 기존 앱을 삭제하지 않고 제자리 업데이트할 수 있습니다.
+5. 적용한 코드 버전을 되돌리려면 **이전 버전으로 돌아가기**를 누르고 앱을 다시 엽니다. 이 동작은 코드 버전만 바꾸며 데이터 복구 기능은 없습니다.
 
 ## 작업 중 업데이트
 
@@ -105,7 +113,7 @@ Mac에서 창을 닫으면 서버는 계속 실행됩니다. 앱 전체를 종�
 저장소 루트에서 다음 명령으로 격리된 버전 선택, 충돌, 복귀, 알림 및 APK 검증을 시험할 수 있습니다.
 
 ```sh
-python3 -B -m unittest companion.tests.test_update
+python3 -B -m unittest companion.tests.test_update companion.tests.test_in_place_builds
 node --test companion/tests/draft.test.mjs companion/tests/draft-web.test.mjs companion/tests/tool-recovery.test.mjs companion/tests/recovery-ui.test.mjs
 node --test companion/tests/android-events.test.mjs
 classes="$(mktemp -d)"

@@ -107,7 +107,7 @@ test('unchanged invalid output stops early and the next draft is independent', a
 
 test('different malformed responses stop at the hard limit and keep the input', async t => {
   const calls = fixture(t, () => new Response('{'), () => result(call('{}')), () => result(call('{"text":" "}')), valid)
-  const { run, history } = await mount(t)
+  const { run, history } = await mount(t, { retries: 2 })
   const res = await run('/draft 코드 예시')
   assert.equal(calls.length, 3)
   assert.equal(res.kind, 'error')
@@ -233,21 +233,21 @@ test('the retry count persists per conversation, including zero and reset', asyn
   const { agent, ctx, run } = await mount(t)
   const other = await createLiveSession(ctx, { id: 'limit-other' })
   const view = session => ctx.sessionProjections.getProjections(session).values
-  assert.equal(view(agent.session).draftRetryLimit, 2)
+  assert.equal(view(agent.session).draftRetryLimit, 5)
   assert.match((await run('/recovery status')).text, /항상 켜져/)
   assert.equal((await run('/recovery maybe')).kind, 'error')
-  assert.equal((await run('/recovery retries 5')).kind, 'success')
-  assert.equal(view(agent.session).draftRetryLimit, 5)
-  assert.equal(view(other).draftRetryLimit, 2)
+  assert.equal((await run('/recovery retries 3')).kind, 'success')
+  assert.equal(view(agent.session).draftRetryLimit, 3)
+  assert.equal(view(other).draftRetryLimit, 5)
   for (const bad of ['6', '-1', '2.5', '2x', '01']) {
     assert.equal((await run('/recovery retries ' + bad)).kind, 'error')
   }
   const rows = checkpointRowsOf(ctx, agent.session)
   const restore = (id, data) => restoreCheckpoint(ctx, data, { header: { ...agent.session.header, id },
     events: agent.session.snapshotEvents(), inheritedEventCount: 0, eventState: 'detached' }).snapshot.values.draftRetryLimit
-  assert.equal(restore(agent.session.id, rows), 5)
-  assert.equal(restore(agent.session.id, {}), 5)
-  assert.equal(restore('fork', {}), 2)
+  assert.equal(restore(agent.session.id, rows), 3)
+  assert.equal(restore(agent.session.id, {}), 3)
+  assert.equal(restore('fork', {}), 5)
   agent.status = 'running'
   assert.equal((await run('/recovery retries 0')).kind, 'error')
   agent.status = 'idle'
@@ -258,5 +258,5 @@ test('the retry count persists per conversation, including zero and reset', asyn
   assert.equal((await run('/draft doc 행사를 소개해 줘')).kind, 'error')
   assert.equal(calls.length, 1)
   await run('/recovery retries default')
-  assert.equal(view(agent.session).draftRetryLimit, 2)
+  assert.equal(view(agent.session).draftRetryLimit, 5)
 })

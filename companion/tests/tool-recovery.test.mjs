@@ -82,19 +82,35 @@ async function exercise(t, responses, { external = false, restricted = false, re
   agent.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Count four rows' }] }))
   await agent.whenIdle()
   const events = agent.session.snapshotEvents()
+  assert.doesNotMatch(JSON.stringify(events), /Automatic recovery/)
   const end = events.findLast(e => e.type === 'turn/end')?.data.reason
   const attempts = events.filter(e => e.type === 'llm/retry').map(e => e.data.step)
   return { requests, executions: executions.length, end, attempts, calls: events.filter(e => e.type === 'tool/call').length }
 }
 
-test('four completed rows stay in history while only the next generation is repeated', async t => {
+const messageText = message => typeof message.content === 'string'
+  ? message.content : message.content.map(part => part.text ?? '').join('')
+
+test('four completed rows stay in history while only the next generation is repeated with a transient hint', async t => {
   const r = await exercise(t, [four, [prefix, invalid], [done]])
   assert.equal(r.end.kind, 'completed', JSON.stringify(r.end))
   assert.equal(r.executions, 4)
   assert.equal(r.calls, 4)
   assert.equal(r.requests.length, 3)
-  assert.deepEqual(r.requests[2].messages, r.requests[1].messages)
+  assert.deepEqual(r.requests[2].messages.slice(0, -1), r.requests[1].messages)
+  assert.match(messageText(r.requests[2].messages.at(-1)), /Automatic recovery.*valid JSON/)
   assert.deepEqual(r.attempts, [2])
+})
+
+test('repeated JSON failures escalate retry guidance to avoid large run_code blocks', async t => {
+  const r = await exercise(t, [[invalid], [invalid], [done]])
+  assert.equal(r.end.kind, 'completed', JSON.stringify(r.end))
+  assert.equal(r.requests.length, 3)
+  assert.deepEqual(r.requests[1].messages.slice(0, -1), r.requests[0].messages)
+  assert.deepEqual(r.requests[2].messages.slice(0, -1), r.requests[0].messages)
+  assert.match(messageText(r.requests[1].messages.at(-1)), /single quotes/)
+  assert.match(messageText(r.requests[2].messages.at(-1)), /failed repeatedly.*direct tools/)
+  assert.deepEqual(r.attempts, [1, 1])
 })
 
 test('a local external project recovers automatically without any opt-in toggle', async t => {
@@ -103,7 +119,8 @@ test('a local external project recovers automatically without any opt-in toggle'
   assert.equal(r.executions, 4)
   assert.equal(r.calls, 4)
   assert.equal(r.requests.length, 3)
-  assert.deepEqual(r.requests[2].messages, r.requests[1].messages)
+  assert.deepEqual(r.requests[2].messages.slice(0, -1), r.requests[1].messages)
+  assert.match(messageText(r.requests[2].messages.at(-1)), /Automatic recovery/)
   assert.deepEqual(r.attempts, [2])
 })
 
@@ -113,7 +130,8 @@ test('a local external project recovers even if a legacy recovery-exclusions fil
   assert.equal(r.executions, 4)
   assert.equal(r.calls, 4)
   assert.equal(r.requests.length, 3)
-  assert.deepEqual(r.requests[2].messages, r.requests[1].messages)
+  assert.deepEqual(r.requests[2].messages.slice(0, -1), r.requests[1].messages)
+  assert.match(messageText(r.requests[2].messages.at(-1)), /Automatic recovery/)
   assert.deepEqual(r.attempts, [2])
 })
 
@@ -133,12 +151,19 @@ test('a retry that repeats a completed operation is rejected before dispatch', a
   assert.equal(r.calls, 4)
 })
 
+test('preamble assistant text before a failed tool call still recovers automatically', async t => {
+  const r = await exercise(t, [[frame({ content: '진행하겠습니다.' }), invalid], [done]])
+  assert.equal(r.end.kind, 'completed', JSON.stringify(r.end))
+  assert.equal(r.executions, 0)
+  assert.equal(r.requests.length, 2)
+  assert.deepEqual(r.attempts, [1])
+})
+
 for (const [label, sequence, settings, expected, count] of [
   ['external partial delivery', [[calls('a'), invalid]], { external: true }, 'OMLX_PARTIAL_TOOL_CALL', 1],
   ['external one retry', [[invalid], [invalid]], { external: true, selected: 1 }, 'OMLX_INVALID_TOOL_CALL', 2],
   ['external retries disabled', [[invalid]], { external: true, selected: 0 }, 'OMLX_INVALID_TOOL_CALL', 1],
   ['partial delivery', [[calls('a'), invalid]], {}, 'OMLX_PARTIAL_TOOL_CALL', 1],
-  ['text already delivered', [[frame({ content: 'note' }), invalid]], {}, 'OMLX_PARTIAL_TOOL_CALL', 1],
   ['unknown error', [[error('different')]], {}, 'PI_AI_ERROR', 1],
   ['exhausted', [[invalid], [error('incomplete_tool_call')], [invalid]], {}, 'OMLX_INVALID_TOOL_CALL', 3],
   ['session disables extras', [[invalid]], { selected: 0 }, 'OMLX_INVALID_TOOL_CALL', 1],

@@ -18,6 +18,15 @@ import { DesktopChannelRow, DesktopChannelToast } from '../src/client/DesktopCha
 import { DesktopChannelSource } from '../src/client/desktop-channel-source.ts'
 import type { DesktopChannelChangeResult, DesktopChannelState } from '../src/types.ts'
 import { DeveloperToolsRow } from '../src/client/DeveloperToolsRow.tsx'
+import { AutoCompactionRow } from '../src/client/AutoCompactionRow.tsx'
+import {
+  formatRatioPercent,
+  formatTokenThreshold,
+  parseRatioPercentInput,
+  parseTokenThresholdInput,
+  type CompactionSettingsValue,
+} from '../src/client/compaction-settings.ts'
+import type { ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { SettingsDescribeMirror } from '@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts'
 import { SettingsDocumentStore } from '../src/client/settings-document-store.ts'
@@ -579,4 +588,118 @@ it('offers only stable and develop before nightly is unlocked', () => {
   expect(screen.queryByRole('menuitem', { name: 'Nightly' })).toBeNull()
   fireEvent.click(screen.getByRole('menuitem', { name: 'Development' }))
   expect(select).toHaveBeenCalledExactlyOnceWith('develop')
+})
+
+describe('compaction-settings parsers and formatters', () => {
+  it('parses and formats percentage ratios within [10%, 95%]', () => {
+    expect(formatRatioPercent(0.8)).toBe('80')
+    expect(formatRatioPercent(0.725)).toBe('72.5')
+    expect(parseRatioPercentInput('70')).toBe(0.7)
+    expect(parseRatioPercentInput(' 85% ')).toBe(0.85)
+    expect(parseRatioPercentInput('72.5%')).toBe(0.725)
+    expect(parseRatioPercentInput('9')).toBeUndefined()
+    expect(parseRatioPercentInput('96')).toBeUndefined()
+    expect(parseRatioPercentInput('abc')).toBeUndefined()
+  })
+
+  it('parses and formats absolute token thresholds with K and M suffixes', () => {
+    expect(formatTokenThreshold(128_000)).toBe('128K')
+    expect(formatTokenThreshold(1_000_000)).toBe('1M')
+    expect(formatTokenThreshold(1_500_000)).toBe('1.5M')
+    expect(formatTokenThreshold(4096)).toBe('4096')
+    expect(parseTokenThresholdInput('128K')).toBe(128_000)
+    expect(parseTokenThresholdInput('0.5m')).toBe(500_000)
+    expect(parseTokenThresholdInput('65,536')).toBe(65_536)
+    expect(parseTokenThresholdInput('4096')).toBe(4096)
+    expect(parseTokenThresholdInput('2048')).toBeUndefined()
+    expect(parseTokenThresholdInput('invalid')).toBeUndefined()
+  })
+})
+
+describe('AutoCompactionRow', () => {
+  function mountCompaction(initial: Partial<CompactionSettingsValue> = {}) {
+    const store = createSnapshotStore<ConfigFormSnapshot<CompactionSettingsValue>>({
+      status: 'ready',
+      value: {
+        auto: true,
+        triggerMode: 'ratio',
+        thresholdRatio: 0.8,
+        thresholdTokens: 128_000,
+        ...initial,
+      },
+      base: undefined,
+      user: undefined,
+      revision: 0,
+      writable: true,
+    })
+    const setAuto = vi.fn(async (auto: boolean) => {
+      store.update((draft) => { draft.value = { ...draft.value, auto } })
+      return true
+    })
+    const setTriggerMode = vi.fn(async (triggerMode: 'ratio' | 'tokens') => {
+      store.update((draft) => { draft.value = { ...draft.value, triggerMode } })
+      return true
+    })
+    const setThresholdRatio = vi.fn(async (thresholdRatio: number) => {
+      store.update((draft) => { draft.value = { ...draft.value, thresholdRatio } })
+      return true
+    })
+    const setThresholdTokens = vi.fn(async (thresholdTokens: number) => {
+      store.update((draft) => { draft.value = { ...draft.value, thresholdTokens } })
+      return true
+    })
+    const translate: TriggerContentProps['t'] = (key, params) => {
+      let text = (en as Record<string, string>)[key] ?? key
+      for (const [name, value] of Object.entries(params ?? {})) text = text.replace(`{${name}}`, String(value))
+      return text
+    }
+    render(
+      <AutoCompactionRow
+        {...kit}
+        t={translate}
+        useCompaction={bindSnapshotSelector(store)}
+        setAuto={setAuto}
+        setTriggerMode={setTriggerMode}
+        setThresholdRatio={setThresholdRatio}
+        setThresholdTokens={setThresholdTokens}
+      />,
+    )
+    return { store, setAuto, setTriggerMode, setThresholdRatio, setThresholdTokens }
+  }
+
+  it('toggles auto compaction, selects ratio presets, and accepts custom percentage input', async () => {
+    const { setAuto, setThresholdRatio } = mountCompaction()
+    const toggle = screen.getByRole('switch', { name: 'Auto compaction' })
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+
+    fireEvent.click(screen.getByRole('button', { name: '70%' }))
+    await waitFor(() => { expect(setThresholdRatio).toHaveBeenCalledWith(0.7) })
+
+    const input = screen.getByRole('textbox', { name: 'Custom compaction percentage' })
+    fireEvent.change(input, { target: { value: '65' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => { expect(setThresholdRatio).toHaveBeenLastCalledWith(0.65) })
+
+    fireEvent.click(toggle)
+    await waitFor(() => { expect(setAuto).toHaveBeenCalledWith(false) })
+    expect(screen.queryByRole('tablist', { name: 'Trigger mode' })).toBeNull()
+  })
+
+  it('switches to token mode, picks token presets, and validates custom token input', async () => {
+    const { setTriggerMode, setThresholdTokens } = mountCompaction()
+    fireEvent.click(screen.getByRole('tab', { name: 'Token count' }))
+    await waitFor(() => { expect(setTriggerMode).toHaveBeenCalledWith('tokens') })
+
+    fireEvent.click(screen.getByRole('button', { name: '200K' }))
+    await waitFor(() => { expect(setThresholdTokens).toHaveBeenCalledWith(200_000) })
+
+    const input = screen.getByRole('textbox', { name: 'Custom compaction token count' })
+    fireEvent.change(input, { target: { value: '100' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect((await screen.findByRole('alert')).textContent).toBe(en['autoCompaction.tokensInvalid'])
+
+    fireEvent.change(input, { target: { value: '150K' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => { expect(setThresholdTokens).toHaveBeenLastCalledWith(150_000) })
+  })
 })

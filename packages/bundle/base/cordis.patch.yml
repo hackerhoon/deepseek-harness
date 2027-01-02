@@ -374,6 +374,11 @@
     - id: token-meter
       name: '@deepseek-ai/dsh-token-meter'
 
+    # Host-owned live automatic compaction preferences (toggle + ratio/token
+    # threshold), shared across every preset and edited from General settings.
+    - id: compaction-settings
+      name: '@deepseek-ai/dsh-compaction-basic/settings'
+
     - id: compaction-basic
       name: '@deepseek-ai/dsh-compaction-basic'
 

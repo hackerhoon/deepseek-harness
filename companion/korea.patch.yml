@@ -15,7 +15,7 @@
     - id: korea-draft
       name: ./draft.mjs
       config:
-        retries: 2
+        retries: 5
         deadlineMs: 180000
         maxTokens: 4096
     - id: korea-omlx

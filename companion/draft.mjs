@@ -57,7 +57,7 @@ const declaration = {
 }
 
 function options(config) {
-  const { retries = 2, deadlineMs = 180000, maxTokens = 4096 } = config
+  const { retries = 5, deadlineMs = 180000, maxTokens = 4096 } = config
   for (const [key, value, min, max] of [
     ['retries', retries, 0, 5], ['deadlineMs', deadlineMs, 1000, 300000], ['maxTokens', maxTokens, 256, 8192],
   ]) {

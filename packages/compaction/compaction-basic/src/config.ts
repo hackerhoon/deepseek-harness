@@ -6,6 +6,7 @@
 
 import type { LlmCallConfig } from '@deepseek-ai/dsh-llm'
 import { deepFreeze } from '@deepseek-ai/dsh-util-values'
+import type { ResolvedCompactionSettings } from './settings.ts'
 import type {
   BasicCompactionConfig,
   CompactionPolicyConfig,
@@ -211,6 +212,75 @@ export function resolveCompactSpec(
     summarizationProvider: policy.summarizationProvider,
     summarizationModel: policy.summarizationModel,
     maxTokens: policy.maxTokens,
+    compactionRetries: policy.compactionRetries,
+    maxOverflowRetries: policy.maxOverflowRetries,
+  })
+}
+
+/**
+ * Scale one routed policy with live user compaction settings into concrete
+ * token budgets that safely adapt to any context window size.
+ *
+ * The requested ratio or absolute token limit is clamped to at most 95% of
+ * `contextWindow` so smaller models still compact before overflowing, and
+ * retained-tail and summary generation caps stay within the remaining room.
+ *
+ * @param policy - merged static policy for the exact routed target.
+ * @param contextWindow - positive adapter-owned capacity for that target.
+ * @param reservedCompletionTokens - output tokens one routed request reserves.
+ * @param liveSettings - live preferences from `ctx.compactionSettings`.
+ * @returns detached immutable pressure and retention budgets.
+ */
+export function resolveCompactSpecWithSettings(
+  policy: ResolvedTargetPolicy,
+  contextWindow: number,
+  reservedCompletionTokens: number,
+  liveSettings: ResolvedCompactionSettings,
+): ResolvedCompactSpec {
+  const targetKey = `${policy.target.provider}/${policy.target.model}`
+  if (!Number.isInteger(contextWindow) || contextWindow <= 0) {
+    throw new TargetPressureConfigError(
+      targetKey,
+      `BasicCompactionConfig: contextWindow (${contextWindow}) must be a positive integer`,
+    )
+  }
+  if (!Number.isInteger(reservedCompletionTokens) || reservedCompletionTokens < 0) {
+    throw new TargetPressureConfigError(
+      targetKey,
+      `BasicCompactionConfig: reservedCompletionTokens (${reservedCompletionTokens}) `
+      + 'must be a non-negative integer',
+    )
+  }
+  const rawThreshold = liveSettings.triggerMode === 'tokens'
+    ? liveSettings.thresholdTokens
+    : Math.floor(contextWindow * liveSettings.thresholdRatio)
+  const maxSafeThreshold = Math.max(1, Math.floor(contextWindow * 0.95))
+  const thresholdTokens = Math.max(1, Math.min(rawThreshold, maxSafeThreshold))
+  const effectiveThresholdRatio = Math.min(1, Math.max(Number.EPSILON, thresholdTokens / contextWindow))
+
+  const safeReserved = Math.min(reservedCompletionTokens, Math.floor(contextWindow * 0.5))
+  const messageBudgetTokens = Math.max(1, contextWindow - safeReserved)
+  const baseRetain = policy.retainTokens === undefined
+    ? Math.floor(messageBudgetTokens * policy.retainRatio)
+    : policy.retainTokens
+  const retainTokens = baseRetain >= thresholdTokens
+    ? Math.floor(thresholdTokens * 0.2)
+    : baseRetain
+
+  const availableForSummary = Math.max(1, contextWindow - thresholdTokens)
+  const maxTokens = policy.summarizationProvider.length === 0
+    ? Math.min(policy.maxTokens, availableForSummary)
+    : policy.maxTokens
+
+  return deepFreeze({
+    target: { ...policy.target },
+    contextWindow,
+    thresholdRatio: effectiveThresholdRatio,
+    thresholdTokens,
+    retainTokens,
+    summarizationProvider: policy.summarizationProvider,
+    summarizationModel: policy.summarizationModel,
+    maxTokens,
     compactionRetries: policy.compactionRetries,
     maxOverflowRetries: policy.maxOverflowRetries,
   })

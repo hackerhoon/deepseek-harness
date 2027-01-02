@@ -24,6 +24,7 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
     var buffer = Data()
     var origin: URL?
     var quitting = false
+    var restarting = false
     let label = NSTextField(labelWithString: "DSH 한국어를 시작하고 있습니다…")
     let progress = NSProgressIndicator()
     var tail: String { (try? String(contentsOf: state.appendingPathComponent("host"), encoding: .utf8))?.trimmingCharacters(in:.whitespacesAndNewlines) ?? "" }
@@ -107,8 +108,12 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
         updateItem.title=args.first=="prepare" ? "버전 빌드 및 테스트 중…" : "업데이트 확인 중…"
         updateItem.isEnabled=false
         let task=Process()
-        task.executableURL=URL(fileURLWithPath:"/opt/homebrew/bin/python3")
+        let brewPython="/opt/homebrew/bin/python3"
+        task.executableURL=URL(fileURLWithPath:FileManager.default.isExecutableFile(atPath:brewPython) ? brewPython : "/usr/bin/python3")
         task.arguments=[repo.appendingPathComponent("companion/update.py").path]+args
+        var env=ProcessInfo.processInfo.environment
+        env["DSH_MAC_APP_PATH"]=Bundle.main.bundleURL.path
+        task.environment=env
         let channel=Pipe();task.standardOutput=channel;task.standardError=FileHandle.nullDevice
         task.terminationHandler={ task in
             let raw=channel.fileHandleForReading.readDataToEndOfFile()
@@ -117,16 +122,23 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
                 self.updateBusy=false
                 self.updateItem.isEnabled=true
                 let available=task.terminationStatus==0 && text.hasPrefix("AVAILABLE ")
-                self.updateItem.title=available ? "새 버전 확인 및 설치…" : "업데이트 확인…"
+                self.updateItem.title=available ? "새 버전 확인 및 업데이트…" : "업데이트 확인…"
                 if silent {return}
                 let box=NSAlert()
                 let lines=text.components(separatedBy:"\n")
                 if available, let rev=lines.first?.split(separator:" ").last {
-                    box.messageText="공식 Git에 새 버전이 있습니다"
-                    box.informativeText=lines.dropFirst().joined(separator:"\n")+"\n\n한국어판 변경 사항을 새 버전에 병합한 다음 빌드와 테스트를 진행합니다. 통과하면 다음 실행부터 적용됩니다."
-                    box.addButton(withTitle:"나중에");box.addButton(withTitle:"검증하고 준비")
+                    box.messageText="업데이트가 준비되어 있습니다"
+                    box.informativeText=lines.dropFirst().joined(separator:"\n")+"\n\n기존 DSH 한국어 앱을 유지한 채 제자리에서 업데이트합니다. 병합·빌드·검증이 모두 통과한 경우에만 적용됩니다."
+                    box.addButton(withTitle:"나중에");box.addButton(withTitle:"검증하고 업데이트")
                     box.beginSheetModal(for:self.mainWindow){ reply in
                         if reply == .alertSecondButtonReturn {self.runUpdate(["prepare",String(rev)],silent:false)}
+                    }
+                } else if args.first == "prepare" && task.terminationStatus == 0 && !text.contains("Android 앱 제자리 업데이트 배포 완료") {
+                    box.messageText="제자리 업데이트 완료"
+                    box.informativeText=text.isEmpty ? "기존 DSH 한국어 앱을 업데이트했습니다. 지금 재시작하면 바로 적용됩니다." : text
+                    box.addButton(withTitle:"나중에");box.addButton(withTitle:"지금 재시작")
+                    box.beginSheetModal(for:self.mainWindow){ reply in
+                        if reply == .alertSecondButtonReturn {self.relaunchInPlace()}
                     }
                 } else {
                     box.messageText=task.terminationStatus==0 ? "DSH 업데이트" : "업데이트 확인 필요"
@@ -139,6 +151,33 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
         do {try task.run()} catch {
             updateBusy=false;updateItem.title="업데이트 확인…";updateItem.isEnabled=true
             if !silent {let box=NSAlert();box.messageText="업데이트 프로그램을 열지 못했습니다.";box.beginSheetModal(for:mainWindow)}
+        }
+    }
+    func relaunchInPlace() {
+        let bundlePath = Bundle.main.bundleURL.path
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments = [
+            "-c",
+            "pid=\"$1\"; app=\"$2\"; i=0; while kill -0 \"$pid\" 2>/dev/null && [ \"$i\" -lt 150 ]; do sleep 0.1; i=$((i+1)); done; sleep 0.4; /usr/bin/open \"$app\"",
+            "_",
+            String(pid),
+            bundlePath,
+        ]
+        helper.standardInput = FileHandle.nullDevice
+        helper.standardOutput = FileHandle.nullDevice
+        helper.standardError = FileHandle.nullDevice
+        do {
+            try helper.run()
+            restarting = true
+            NSApp.terminate(nil)
+        } catch {
+            let box = NSAlert()
+            box.messageText = "자동 재시작에 실패했습니다"
+            box.informativeText = "⌘Q로 앱을 종료한 뒤 기존 DSH 한국어 앱을 다시 열어 주세요."
+            box.addButton(withTitle: "확인")
+            box.beginSheetModal(for: mainWindow)
         }
     }
     func start() {
@@ -275,7 +314,7 @@ final class KoreanHarness: NSObject, NSApplicationDelegate, WKNavigationDelegate
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard child?.isRunning == true else { return .terminateNow }
+        guard !restarting, child?.isRunning == true else { return .terminateNow }
         guard mainWindow.attachedSheet == nil else { return .terminateCancel }
         mainWindow.makeKeyAndOrderFront(nil)
         let box = NSAlert()
